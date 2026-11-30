@@ -62,6 +62,18 @@
   to = "/schvalovanie/_stranka.html"
   status = 200
 
+# MNK Plán pre klienta: tajný odkaz /plan/<kód>/ ukáže spoločnú stránku (bez účtu).
+[[headers]]
+  for = "/plan/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[redirects]]
+  from = "/plan/:kod/"
+  to = "/plan/_stranka.html"
+  status = 200
+
 # Interné stránky tímu: nikdy do vyhľadávačov
 [[headers]]
   for = "/interne/*"
