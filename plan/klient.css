@@ -1,0 +1,50 @@
+/* MNK Plán pre klienta (nadväzuje na /schvalovanie/app.css) */
+.btn.kp-vsetko { flex: 0 0 auto; margin-left: auto; }
+@media (max-width: 560px) { .btn.kp-vsetko { flex: 1 1 100%; } }
+.kp-bar { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: flex-end; margin: 22px 0 10px; }
+.kp-mesiac { display: flex; align-items: center; gap: 8px; }
+.kp-mesiac h2 { font-size: 40px; margin: 0 6px; min-width: 7ch; }
+.kp-mesiac .btn { padding: 6px 14px; font-size: 18px; }
+.kp-filter { display: flex; flex-direction: column; gap: 4px; min-width: 200px; }
+.kp-filter select { padding: 9px 12px; border: 1px solid var(--linka); border-radius: 8px; background: var(--biela); font: inherit; }
+
+.kp-den { margin: 26px 0 10px; font-size: 15px; font-weight: 700; color: var(--petrol); text-transform: capitalize; }
+.kp-post { background: var(--biela); border: 1px solid var(--linka); border-left: 5px solid var(--farba, var(--petrol)); border-radius: 12px; padding: 16px; display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 20px; margin-bottom: 14px; }
+.kp-post[data-stav="schvalene"], .kp-post[data-stav="zverejnene"] { border-color: var(--ok); border-left-color: var(--farba, var(--ok)); }
+.kp-post[data-stav="uprava"] { border-color: var(--uprava); border-left-color: var(--farba, var(--uprava)); }
+@media (max-width: 760px) { .kp-post { grid-template-columns: minmax(0, 1fr); } }
+
+.kp-media { position: relative; background: var(--mata); border-radius: 8px; overflow: hidden; align-self: start; }
+.kp-slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.kp-slides::-webkit-scrollbar { display: none; }
+.kp-slides > * { flex: 0 0 100%; width: 100%; scroll-snap-align: start; aspect-ratio: 4 / 5; object-fit: cover; background: #111; }
+.kp-slides > video { object-fit: contain; }
+.kp-cnt { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 2px 9px; border-radius: 99px; pointer-events: none; }
+.kp-sip { position: absolute; top: 50%; transform: translateY(-50%); border: 0; width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.9); font-size: 18px; line-height: 1; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.kp-sip.vl { left: 8px; } .kp-sip.vp { right: 8px; }
+.kp-bez { aspect-ratio: 4 / 5; display: flex; align-items: center; justify-content: center; color: var(--seda); font-size: 14px; }
+
+.kp-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.kp-hd { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.kp-hd .pill { margin-left: auto; }
+.kp-cas { font-weight: 700; }
+.kp-typ, .kp-kampan { font-size: 13px; color: var(--seda); }
+.kp-s { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 4px; color: #fff; }
+.kp-s.ig { background: #B4307A; } .kp-s.fb { background: #1F5FBF; } .kp-s.tiktok { background: #111; } .kp-s.linkedin { background: #0A66C2; }
+.kp-ucty { font-size: 13px; color: var(--seda); }
+.kp-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; background: var(--krem); border-radius: 8px; padding: 12px 14px; }
+.kp-text:empty { display: none; }
+
+.kp-kom { display: flex; flex-direction: column; gap: 6px; }
+.kp-kom:empty { display: none; }
+.kp-k { background: var(--mata); border-radius: 8px; padding: 8px 12px; font-size: 14px; }
+.kp-k.klient { background: var(--uprava-bg); }
+.kp-k b { font-weight: 700; }
+.kp-k small { color: var(--seda); margin-left: 6px; }
+.kp-k p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.kp-form textarea { width: 100%; min-height: 54px; padding: 9px 12px; border: 1px solid var(--linka); border-radius: 8px; background: var(--krem); font: inherit; resize: vertical; }
+.kp-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.kp-btns .btn.schvalit { flex: 0 0 auto; }
+.kp-btns .btn.upravit { flex: 0 0 auto; }
+.kp-ok { color: var(--ok); font-weight: 600; font-size: 14px; }

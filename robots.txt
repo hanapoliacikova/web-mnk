@@ -4,5 +4,6 @@ Disallow: /dakujeme/
 Disallow: /cz/
 Disallow: /schvalovanie/
 Disallow: /interne/
+Disallow: /plan/
 
 Sitemap: https://marketingnakluc.sk/sitemap.xml

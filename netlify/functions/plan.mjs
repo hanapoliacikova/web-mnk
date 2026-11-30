@@ -1,9 +1,10 @@
-// MNK Plán: plánovanie postov na sociálne siete (náhrada Kontentina), krok 1.
+// MNK Plán: plánovanie postov na sociálne siete (náhrada Kontentina).
 // Každý člen tímu má vlastné prihlásenie. Účty zakladá správca heslom tímu (TIM_HESLO).
 // Uložené v Netlify Blobs, store "plan":
 //   pouzivatelia/<login>                {login, meno, hash, sol, aktivny, vytvorene}
 //   relacie/<sha256 tokenu>             {login, plati_do}
-//   klienti/<id>                        {id, nazov, farba, kanaly[], kampane[], vytvorene, upravene}
+//   klienti/<id>                        {id, nazov, farba, kanaly[], kampane[], kod, vytvorene, upravene}
+//   kody/<kod>                          id klienta, tajný odkaz /plan/<kod>/ pre klienta (bez účtu)
 //   posty/<klient>/<YYYY-MM>/<id>       post
 //   kde/<klient>/<id>                   "YYYY-MM", v ktorom mesiaci post leží
 //
@@ -26,6 +27,13 @@
 //   PUT    /api/plan/posty?klient=&id=    úprava postu (aj presun na iný deň)
 //   DELETE /api/plan/posty?klient=&id=
 //   PUT    /api/plan/subor?klient=&nazov=&cast=&spolu=&velkost=   nahrá kúsok vizuálu (po 4 MB)
+//   POST   /api/plan/odkaz?klient=        nový tajný odkaz pre klienta (starý prestane fungovať)
+//   POST   /api/plan/stav                 {klient, ids[], stav} zmena stavu postov (napr. poslať klientovi)
+//   POST   /api/plan/komentar?klient=&id= {text, interny} komentár tímu (interný klient nevidí)
+//   DELETE /api/plan/komentar?klient=&id=&k=
+// Klient cez tajný odkaz (bez účtu, podpisuje sa menom):
+//   GET    /api/plan/verejne?kod=&mesiac=YYYY-MM   posty poslané klientovi, bez interných poznámok
+//   POST   /api/plan/verejne?kod=         {akcia: komentar | schvalit | uprava | schvalit-plan, meno, id?, text?, mesiac?, kampan?}
 // Verejné (názov súboru je náhodný):
 //   GET    /api/plan/subor/<klient>/<nazov>   obrázok alebo video, podporuje Range
 //   subory/<klient>/<nazov>             popis súboru {typ, velkost, casti, kus, cas, hotovo}
@@ -56,6 +64,10 @@ export const KUS = 4 * 1024 * 1024; // musí sedieť s KUS v interne/plan/plan.j
 const MAX_SUBOR = 200 * 1024 * 1024;
 const MAX_MEDII = 20;
 const RELACIA_DNI = 30;
+const KOD = /^[a-z0-9]{12,40}$/;
+const VIDI_KLIENT = ['klient', 'uprava', 'schvalene', 'zverejnene'];
+const MAX_KOMENTAROV = 300;
+const MAX_HISTORIA = 60;
 const MIN_HESLO = 8;
 
 const json = (data, status = 200) =>
@@ -113,12 +125,57 @@ function vycistiKlienta(b, pred) {
     farba: FARBA.test(b.farba || '') ? b.farba : (pred.farba || '#226D6E'),
     kanaly,
     kampane,
+    kod: pred.kod || '',
     vytvorene: pred.vytvorene,
     upravene: new Date().toISOString(),
   };
 }
 
 // ---------- posty ----------
+const STAV_SLOVOM = {
+  koncept: 'Koncept', interna: 'Interná kontrola', klient: 'U klienta', uprava: 'Na úpravu', schvalene: 'Schválené', zverejnene: 'Zverejnené',
+};
+function zapis(historia, kto, co) {
+  const h = Array.isArray(historia) ? historia.slice(-(MAX_HISTORIA - 1)) : [];
+  const teraz = new Date().toISOString();
+  const posledny = h[h.length - 1];
+  // opakované ukladanie tým istým človekom do 10 minút sa zlúči do jedného záznamu
+  if (posledny && posledny.kto === kto && posledny.co === co && co === 'upravil(a) post' && Date.now() - Date.parse(posledny.cas) < 6e5) {
+    posledny.cas = teraz;
+    return h;
+  }
+  h.push({ cas: teraz, kto, co });
+  return h;
+}
+const novyKod = () => randomBytes(9).toString('hex');
+async function najdiPost(store, kid, id) {
+  if (!ID.test(kid || '') || !ID.test(id || '')) return null;
+  const mes = await store.get(`kde/${kid}/${id}`);
+  const p = mes && (await store.get(`posty/${kid}/${mes}/${id}`, { type: 'json' }));
+  return p ? { p, kluc: `posty/${kid}/${mes}/${id}` } : null;
+}
+function pridajKomentar(p, meno, text, strana, interny) {
+  p.komentare = (p.komentare || []).slice(-(MAX_KOMENTAROV - 1));
+  const k = { id: randomBytes(5).toString('hex'), meno, text, cas: new Date().toISOString(), strana };
+  if (interny) k.interny = true;
+  p.komentare.push(k);
+  return k;
+}
+function zmenStav(p, stav, kto) {
+  if (p.stav === stav) return false;
+  p.stav = stav;
+  p.historia = zapis(p.historia, kto, 'stav: ' + STAV_SLOVOM[stav]);
+  return true;
+}
+// čo z postu uvidí klient
+function preKlienta(p) {
+  return {
+    id: p.id, klient: p.klient, kampan: p.kampan, datum: p.datum, cas: p.cas, kanaly: p.kanaly, typ: p.typ,
+    media: p.media, text: p.text, stav: p.stav,
+    komentare: (p.komentare || []).filter((k) => !k.interny).map(({ id, meno, text, cas, strana }) => ({ id, meno, text, cas, strana })),
+  };
+}
+
 function vycistiPost(b, klient, pred, kto) {
   const kanaly = (Array.isArray(b.kanaly) ? b.kanaly : []).filter((k) => SIETE.includes(k));
   const kampan = klient.kampane.some((k) => k.id === b.kampan) ? b.kampan : '';
@@ -137,7 +194,9 @@ function vycistiPost(b, klient, pred, kto) {
       .slice(0, MAX_MEDII),
     text: txt(b.text, 5000),
     poznamka: txt(b.poznamka, 1000),
-    stav: pred ? pred.stav : 'koncept',
+    stav: pred ? pred.stav : (STAVY.includes(b.stav) ? b.stav : 'koncept'),
+    komentare: pred ? pred.komentare || [] : [],
+    historia: zapis(pred ? pred.historia : [], kto.meno, pred ? 'upravil(a) post' : 'pripravil(a) post'),
     autor: pred ? pred.autor : kto.meno,
     vytvorene: pred ? pred.vytvorene : teraz,
     upravene: teraz,
@@ -216,6 +275,60 @@ export async function handle(req, store) {
       return json({ token, ja: verejny(u) });
     }
 
+    // ---------- klient cez tajný odkaz ----------
+    if (cast === 'verejne') {
+      const kod = q('kod');
+      const kid = KOD.test(kod) && (await store.get(`kody/${kod}`));
+      const klient = kid && (await store.get(`klienti/${kid}`, { type: 'json' }));
+      if (!klient || klient.kod !== kod) {
+        await new Promise((r) => setTimeout(r, 300));
+        return json({ chyba: 'Tento odkaz neplatí. Vyžiadajte si nový od Marketingu na kľúč.' }, 404);
+      }
+      if (m === 'GET') {
+        const mesiac = q('mesiac');
+        if (!MESIAC.test(mesiac)) return json({ chyba: 'Chýba mesiac.' }, 400);
+        const posty = (await postyMesiaca(store, kid, mesiac)).filter((p) => VIDI_KLIENT.includes(p.stav)).map(preKlienta);
+        posty.sort((a, b) => (a.datum + (a.cas || '99')).localeCompare(b.datum + (b.cas || '99')));
+        return json({
+          klient: { nazov: klient.nazov, kanaly: klient.kanaly, kampane: klient.kampane.map(({ id, nazov, farba }) => ({ id, nazov, farba })) },
+          posty,
+        });
+      }
+      if (m !== 'POST') return json({ chyba: 'Nepodporovaná metóda.' }, 405);
+      const b = await telo(req, 20000);
+      const meno = txt(b.meno, 80);
+      if (!meno) return json({ chyba: 'Napíšte, prosím, svoje meno.' }, 400);
+      const kto = meno + ' (klient)';
+      if (b.akcia === 'schvalit-plan') {
+        const mesiac = txt(b.mesiac, 7);
+        if (!MESIAC.test(mesiac)) return json({ chyba: 'Chýba mesiac.' }, 400);
+        const kampan = txt(b.kampan, 60);
+        const posty = (await postyMesiaca(store, kid, mesiac)).filter((p) => p.stav === 'klient' && (!kampan || p.kampan === kampan));
+        for (const p of posty) {
+          zmenStav(p, 'schvalene', kto);
+          await store.setJSON(`posty/${kid}/${mesiac}/${p.id}`, p);
+        }
+        return json({ ok: true, pocet: posty.length });
+      }
+      const n = await najdiPost(store, kid, txt(b.id, 60));
+      if (!n || !VIDI_KLIENT.includes(n.p.stav)) return json({ chyba: 'Post sa nenašiel, možno ho tím medzitým stiahol.' }, 404);
+      const p = n.p, text = txt(b.text, 3000);
+      if (b.akcia === 'komentar') {
+        if (!text) return json({ chyba: 'Napíšte komentár.' }, 400);
+        pridajKomentar(p, meno, text, 'klient');
+      } else if (b.akcia === 'uprava') {
+        if (!text) return json({ chyba: 'Napíšte, čo upraviť.' }, 400);
+        pridajKomentar(p, meno, text, 'klient');
+        zmenStav(p, 'uprava', kto);
+      } else if (b.akcia === 'schvalit') {
+        if (p.stav === 'zverejnene') return json({ chyba: 'Post už je zverejnený.' }, 400);
+        if (text) pridajKomentar(p, meno, text, 'klient');
+        zmenStav(p, 'schvalene', kto);
+      } else return json({ chyba: 'Neznáma akcia.' }, 400);
+      await store.setJSON(n.kluc, p);
+      return json({ ok: true, post: preKlienta(p) });
+    }
+
     // ---------- správa tímu (heslo tímu) ----------
     if (cast === 'tim') {
       if (!hesloNastavene()) return json({ chyba: 'Heslo tímu nie je nastavené v Netlify (premenná TIM_HESLO).' }, 503);
@@ -290,6 +403,46 @@ export async function handle(req, store) {
       return json({ ok: true, hotovo: meta.hotovo, cesta: `/api/plan/subor/${kid}/${nazov}` });
     }
 
+    if (cast === 'odkaz' && m === 'POST') {
+      const kid = q('klient');
+      const k = ID.test(kid) && (await store.get(`klienti/${kid}`, { type: 'json' }));
+      if (!k) return json({ chyba: 'Neznámy klient.' }, 404);
+      if (k.kod) await store.delete(`kody/${k.kod}`);
+      k.kod = novyKod();
+      await store.set(`kody/${k.kod}`, k.id);
+      await store.setJSON(`klienti/${k.id}`, k);
+      return json({ ok: true, klient: k });
+    }
+
+    if (cast === 'stav' && m === 'POST') {
+      const b = await telo(req, 50000);
+      if (!STAVY.includes(b.stav)) return json({ chyba: 'Neznámy stav.' }, 400);
+      const ids = (Array.isArray(b.ids) ? b.ids : []).slice(0, 500);
+      const posty = [];
+      for (const id of ids) {
+        const n = await najdiPost(store, txt(b.klient, 60), txt(id, 60));
+        if (!n) continue;
+        if (zmenStav(n.p, b.stav, ja.meno)) await store.setJSON(n.kluc, n.p);
+        posty.push(n.p);
+      }
+      return json({ ok: true, posty });
+    }
+
+    if (cast === 'komentar') {
+      const n = await najdiPost(store, q('klient'), q('id'));
+      if (!n) return json({ chyba: 'Post neexistuje, možno ho medzitým niekto zmazal.' }, 404);
+      if (m === 'POST') {
+        const b = await telo(req, 20000);
+        const text = txt(b.text, 3000);
+        if (!text) return json({ chyba: 'Napíšte komentár.' }, 400);
+        pridajKomentar(n.p, ja.meno, text, 'tim', Boolean(b.interny));
+      } else if (m === 'DELETE') {
+        n.p.komentare = (n.p.komentare || []).filter((k) => k.id !== q('k'));
+      } else return json({ chyba: 'Nepodporovaná metóda.' }, 405);
+      await store.setJSON(n.kluc, n.p);
+      return json({ ok: true, post: n.p });
+    }
+
     if (cast === 'klienti') {
       if (m === 'GET') {
         const { blobs } = await store.list({ prefix: 'klienti/' });
@@ -302,8 +455,9 @@ export async function handle(req, store) {
         const nazov = txt(b.nazov, 120);
         if (!nazov) return json({ chyba: 'Napíšte názov klienta.' }, 400);
         const teraz = new Date().toISOString();
-        const k = vycistiKlienta({ ...b, nazov }, { id: nove('kl'), vytvorene: teraz });
+        const k = vycistiKlienta({ ...b, nazov }, { id: nove('kl'), vytvorene: teraz, kod: novyKod() });
         await store.setJSON(`klienti/${k.id}`, k);
+        await store.set(`kody/${k.kod}`, k.id);
         return json({ ok: true, klient: k }, 201);
       }
       const id = q('id');
@@ -323,6 +477,7 @@ export async function handle(req, store) {
           const { blobs } = await store.list({ prefix });
           await Promise.all(blobs.map(({ key }) => store.delete(key)));
         }
+        if (pred.kod) await store.delete(`kody/${pred.kod}`);
         await store.delete(`klienti/${id}`);
         return json({ ok: true });
       }
