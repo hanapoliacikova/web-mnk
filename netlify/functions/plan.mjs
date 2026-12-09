@@ -44,6 +44,7 @@
 import { getStore } from '@netlify/blobs';
 import { randomBytes, scryptSync, createHash, timingSafeEqual } from 'node:crypto';
 import { hesloOk, hesloNastavene } from '../tim-heslo.mjs';
+import { posliMail } from '../plan-mail.mjs';
 import { metaNastavene, zoznamUctov, casUtc, kontrola, krokZverejnenia, SIETE_META } from '../plan-meta.mjs';
 
 export const config = {
@@ -92,7 +93,8 @@ function hesloSedi(heslo, u) {
   const b = Buffer.from(u.hash, 'hex');
   return a.length === b.length && timingSafeEqual(a, b);
 }
-const verejny = (u) => ({ login: u.login, meno: u.meno, aktivny: u.aktivny !== false });
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const verejny = (u) => ({ login: u.login, meno: u.meno, email: u.email || '', aktivny: u.aktivny !== false });
 
 async function telo(req, max = 200000) {
   const t = await req.text();
@@ -187,6 +189,35 @@ function zmenStav(p, stav, kto) {
   p.historia = zapis(p.historia, kto, 'stav: ' + STAV_SLOVOM[stav]);
   return true;
 }
+// ---------- upozornenia e-mailom ----------
+async function autorPostu(store, p) {
+  if (p.autor_login) return store.get(`pouzivatelia/${p.autor_login}`, { type: 'json' });
+  const { blobs } = await store.list({ prefix: 'pouzivatelia/' });
+  for (const { key } of blobs) {
+    const u = await store.get(key, { type: 'json' });
+    if (u && u.meno === p.autor) return u;
+  }
+  return null;
+}
+function odkazNaPost(p) {
+  const zaklad = (process.env.URL || 'https://marketingnakluc.sk').replace(/\/+$/, '');
+  return `${zaklad}/interne/plan/?post=${encodeURIComponent(p.klient + '/' + p.id)}&m=${p.datum.slice(0, 7)}`;
+}
+const nazovPostu = (p) => p.nazov || (p.text || '').split('\n')[0].slice(0, 60) || 'post bez textu';
+const datumSk = (d) => d.split('-').reverse().map(Number).join('. ');
+// kto = {login?, meno}; co = 'komentar' | 'uprava' | 'schvalene'
+async function upozorniAutora(store, p, kto, co, text) {
+  try {
+    const u = await autorPostu(store, p);
+    if (!u || !u.email || u.aktivny === false || (kto.login && kto.login === u.login)) return;
+    const klient = await store.get(`klienti/${p.klient}`, { type: 'json' });
+    const kde = `${klient ? klient.nazov + ', ' : ''}${datumSk(p.datum)}${p.cas ? ' o ' + p.cas : ''}`;
+    const predmet = { komentar: `Nový komentár: ${nazovPostu(p)}`, uprava: `Klient chce úpravu: ${nazovPostu(p)}`, schvalene: `Schválené: ${nazovPostu(p)}` }[co];
+    const uvod = { komentar: `${kto.meno} komentoval(a) post „${nazovPostu(p)}“ (${kde}).`, uprava: `${kto.meno} poslal(a) post „${nazovPostu(p)}“ (${kde}) na úpravu.`, schvalene: `${kto.meno} schválil(a) post „${nazovPostu(p)}“ (${kde}).` }[co];
+    await posliMail({ komu: u.email, predmet, riadky: [uvod, ...(text ? [text] : [])], odkaz: odkazNaPost(p), tlacidlo: 'Otvoriť post' });
+  } catch (e) { console.error('upozornenie', e.message); }
+}
+
 // ---------- zverejňovanie ----------
 const MAX_BEH_MS = 20000;
 async function ulozRad(store, p) {
@@ -265,6 +296,7 @@ function vycistiPost(b, klient, pred, kto) {
     ...(pred && pred.publikovanie ? { publikovanie: pred.publikovanie } : {}),
     historia: zapis(pred ? pred.historia : [], kto.meno, pred ? 'upravil(a) post' : 'pripravil(a) post'),
     autor: pred ? pred.autor : kto.meno,
+    autor_login: pred ? pred.autor_login || '' : kto.login || '',
     vytvorene: pred ? pred.vytvorene : teraz,
     upravene: teraz,
     upravil: kto.meno,
@@ -371,9 +403,21 @@ export async function handle(req, store) {
         if (!MESIAC.test(mesiac)) return json({ chyba: 'Chýba mesiac.' }, 400);
         const kampan = txt(b.kampan, 60);
         const posty = (await postyMesiaca(store, kid, mesiac)).filter((p) => p.stav === 'klient' && (!kampan || p.kampan === kampan));
+        const poAutoroch = new Map();
         for (const p of posty) {
           zmenStav(p, 'schvalene', kto);
           await store.setJSON(`posty/${kid}/${mesiac}/${p.id}`, p);
+          const u = await autorPostu(store, p).catch(() => null);
+          if (u && u.email && u.aktivny !== false) poAutoroch.set(u.email, [...(poAutoroch.get(u.email) || []), p]);
+        }
+        for (const [email, zoznam] of poAutoroch) {
+          await posliMail({
+            komu: email,
+            predmet: `${klient.nazov}: schválený celý plán (${zoznam.length})`,
+            riadky: [`${meno} (klient) schválil(a) celý plán ${klient.nazov} na ${mesiac.split('-').reverse().join('/')}. Vaše schválené posty:`,
+              zoznam.map((p) => `• ${datumSk(p.datum)}${p.cas ? ' ' + p.cas : ''}: ${nazovPostu(p)}`).join('\n')],
+            odkaz: odkazNaPost(zoznam[0]), tlacidlo: 'Otvoriť plán',
+          });
         }
         return json({ ok: true, pocet: posty.length });
       }
@@ -393,6 +437,7 @@ export async function handle(req, store) {
         zmenStav(p, 'schvalene', kto);
       } else return json({ chyba: 'Neznáma akcia.' }, 400);
       await store.setJSON(n.kluc, p);
+      await upozorniAutora(store, p, { meno: meno + ' (klient)' }, b.akcia === 'komentar' ? 'komentar' : b.akcia === 'uprava' ? 'uprava' : 'schvalene', text);
       return json({ ok: true, post: preKlienta(p) });
     }
 
@@ -414,7 +459,9 @@ export async function handle(req, store) {
         if (!meno) return json({ chyba: 'Napíšte celé meno.' }, 400);
         if (String(b.heslo || '').length < MIN_HESLO) return json({ chyba: `Heslo musí mať aspoň ${MIN_HESLO} znakov.` }, 400);
         if (await store.get(`pouzivatelia/${login}`, { type: 'json' })) return json({ chyba: 'Toto prihlasovacie meno už existuje.' }, 409);
-        const u = { login, meno, ...hashHesla(b.heslo), aktivny: true, vytvorene: new Date().toISOString() };
+        const email = txt(b.email, 120).toLowerCase();
+        if (email && !EMAIL.test(email)) return json({ chyba: 'E-mail nie je v poriadku.' }, 400);
+        const u = { login, meno, email, ...hashHesla(b.heslo), aktivny: true, vytvorene: new Date().toISOString() };
         await store.setJSON(`pouzivatelia/${login}`, u);
         return json({ ok: true, clovek: verejny(u) }, 201);
       }
@@ -423,6 +470,11 @@ export async function handle(req, store) {
         const u = LOGIN.test(login) && (await store.get(`pouzivatelia/${login}`, { type: 'json' }));
         if (!u) return json({ chyba: 'Neznámy človek.' }, 404);
         if (b.meno !== undefined && txt(b.meno, 80)) u.meno = txt(b.meno, 80);
+        if (b.email !== undefined) {
+          const email = txt(b.email, 120).toLowerCase();
+          if (email && !EMAIL.test(email)) return json({ chyba: 'E-mail nie je v poriadku.' }, 400);
+          u.email = email;
+        }
         if (b.aktivny !== undefined) u.aktivny = Boolean(b.aktivny);
         if (b.heslo) {
           if (String(b.heslo).length < MIN_HESLO) return json({ chyba: `Heslo musí mať aspoň ${MIN_HESLO} znakov.` }, 400);
@@ -555,6 +607,9 @@ export async function handle(req, store) {
         const text = txt(b.text, 3000);
         if (!text) return json({ chyba: 'Napíšte komentár.' }, 400);
         pridajKomentar(n.p, ja.meno, text, 'tim', Boolean(b.interny), kdeKomentar(b, n.p));
+        await store.setJSON(n.kluc, n.p);
+        await upozorniAutora(store, n.p, ja, 'komentar', text);
+        return json({ ok: true, post: n.p });
       } else if (m === 'DELETE') {
         n.p.komentare = (n.p.komentare || []).filter((k) => k.id !== q('k'));
       } else return json({ chyba: 'Nepodporovaná metóda.' }, 405);

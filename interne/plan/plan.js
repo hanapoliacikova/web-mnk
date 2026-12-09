@@ -50,7 +50,17 @@
   }
   function prihlaseny(ja) {
     s.ja = ja; $('ja').textContent = ja.meno; $('nav').hidden = false; $('login').hidden = true;
-    return nacitajKlientov().then(route);
+    return nacitajKlientov().then(function () {
+      var q = new URLSearchParams(location.search), ciel = q.get('post'), m = q.get('m');
+      if (!ciel) return route();
+      history.replaceState(null, '', location.pathname + '#kalendar');
+      if (/^\d{4}-\d{2}$/.test(m || '')) nastavMesiac(m);
+      var cast = ciel.split('/');
+      return kalendar().then(function () {
+        var x = s.posty.filter(function (p) { return p.klient === cast[0] && p.id === cast[1]; })[0];
+        if (x) otvorPost(x); else toast('Post sa nenašiel, možno ho niekto zmazal alebo je pod iným filtrom klienta.');
+      });
+    });
   }
   $('login').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -697,8 +707,8 @@
       $('tim-login').hidden = true; $('tim').hidden = false;
       $('ludia').innerHTML = j.ludia.length ? j.ludia.map(function (u) {
         return '<div class="p-card p-clovek' + (u.aktivny ? '' : ' neaktivny') + '" data-login="' + esc(u.login) + '"><b>' + esc(u.meno) + '</b>' +
-          '<span class="e-hint" style="margin:0">prihlasovacie meno: ' + esc(u.login) + (u.aktivny ? '' : ', vypnutý') + '</span>' +
-          '<div class="p-klient-btns" style="margin-top:4px"><button class="btn link" type="button" data-reset>Nastaviť nové heslo</button>' +
+          '<span class="e-hint" style="margin:0">prihlasovacie meno: ' + esc(u.login) + (u.aktivny ? '' : ', vypnutý') + '<br>e-mail: ' + (u.email ? esc(u.email) : '<i>bez e-mailu, upozornenia nechodia</i>') + '</span>' +
+          '<div class="p-klient-btns" style="margin-top:4px"><button class="btn link" type="button" data-email="' + esc(u.email || '') + '">' + (u.email ? 'Zmeniť e-mail' : 'Pridať e-mail') + '</button><button class="btn link" type="button" data-reset>Nastaviť nové heslo</button>' +
           '<button class="btn link" type="button" data-aktivny="' + (u.aktivny ? '0' : '1') + '">' + (u.aktivny ? 'Vypnúť účet' : 'Zapnúť účet') + '</button></div></div>';
       }).join('') : '<div class="s-empty"><h2 class="bb">Zatiaľ nikto</h2>Založte účty pre tím hore.</div>';
     }).catch(function (err) {
@@ -709,7 +719,7 @@
   $('tim-login').addEventListener('submit', function (e) { e.preventDefault(); s.timHeslo = $('tim-heslo').value; $('tim-heslo').value = ''; tim(); });
   $('novy-clovek').addEventListener('submit', function (e) {
     e.preventDefault(); var f = e.target;
-    api('POST', '/api/plan/tim', { meno: f.meno.value, login: f.login.value, heslo: f.heslo.value }, { 'x-heslo': s.timHeslo })
+    api('POST', '/api/plan/tim', { meno: f.meno.value, login: f.login.value, email: f.email.value, heslo: f.heslo.value }, { 'x-heslo': s.timHeslo })
       .then(function (j) { f.reset(); toast('Účet ' + j.clovek.login + ' je založený.'); tim(); })
       .catch(function (err) { toast(err.message); });
   });
@@ -723,6 +733,8 @@
     var login = c.dataset.login, body = null;
     if (t.matches('[data-reset]')) {
       var h = prompt('Nové heslo pre ' + login + ' (aspoň 8 znakov):'); if (!h) return; body = { heslo: h };
+    } else if (t.matches('[data-email]')) {
+      var em = prompt('E-mail pre ' + login + ' (sem prídu upozornenia na komentáre):', t.dataset.email); if (em === null) return; body = { email: em.trim() };
     } else if (t.matches('[data-aktivny]')) body = { aktivny: t.dataset.aktivny === '1' };
     if (!body) return;
     api('PUT', '/api/plan/tim?login=' + encodeURIComponent(login), body, { 'x-heslo': s.timHeslo })
