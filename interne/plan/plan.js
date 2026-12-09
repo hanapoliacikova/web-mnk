@@ -341,12 +341,33 @@
   }
   function znaky() { var n = fp.text.value.length; $('post-znaky').textContent = n + ' znakov' + (n > 2200 ? ', Instagram zobrazí najviac 2 200' : ''); }
   fp.text.addEventListener('input', function () { znaky(); kresliNahlad(); });
+  function bezHashtagov(t) {
+    return t.replace(/(^|\s)#[\p{L}\p{N}_]+/gu, '$1').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function fbBlok() {
+    var fb = vybraneSiete().indexOf('fb') >= 0, ine = vybraneSiete().some(function (n) { return n !== 'fb'; });
+    $('fb-blok').hidden = !(fb && ine);
+    var on = fb && $('fb-iny').checked;
+    $('fb-text-wrap').hidden = !on || !ine;
+    $('text-lbl').textContent = on && ine ? 'Text postu (Instagram' + (vybraneSiete().length > 2 ? ' a ostatné siete' : '') + ')' : 'Text postu';
+  }
+  $('fb-iny').addEventListener('change', function () {
+    if ($('fb-iny').checked && !fp.text_fb.value.trim()) fp.text_fb.value = bezHashtagov(fp.text.value);
+    fbBlok(); kresliNahlad(); if ($('fb-iny').checked) fp.text_fb.focus();
+  });
+  fp.text_fb.addEventListener('input', kresliNahlad);
+  $('fb-bez-hash').addEventListener('click', function () {
+    if (fp.text_fb.value.trim() && !confirm('Prepísať text pre Facebook textom z Instagramu bez hashtagov?')) return;
+    fp.text_fb.value = bezHashtagov(fp.text.value); kresliNahlad();
+  });
+  function textFb() { return !$('fb-blok').hidden && $('fb-iny').checked ? fp.text_fb.value : ''; }
   fp.typ.addEventListener('change', kresliNahlad);
-  $('post-siete').addEventListener('change', kresliNahlad);
+  $('post-siete').addEventListener('change', function () { fbBlok(); kresliNahlad(); });
   fp.klient.addEventListener('change', function () {
     var k = klient(fp.klient.value);
     kampaneKlienta(k, '');
     sieteKlienta(k, k ? k.kanaly.map(function (c) { return c.siet; }) : ['ig', 'fb']);
+    fbBlok();
     if (s.media.length && !confirm('Vizuály sa nahrávajú ku klientovi. Pri zmene klienta ich treba nahrať znova. Pokračovať?')) return;
     s.media = []; kresliMedia(); kresliNahlad();
   });
@@ -366,6 +387,8 @@
     fp.typ.value = x ? x.typ : 'post';
     fp.nazov.value = x ? x.nazov : '';
     fp.text.value = x ? x.text : '';
+    fp.text_fb.value = x ? x.text_fb || '' : '';
+    $('fb-iny').checked = !!(x && x.text_fb);
     fp.poznamka.value = x ? x.poznamka : '';
     fp.stav.value = x ? x.stav : 'koncept';
     kresliKomentare(); kresliPub();
@@ -374,7 +397,7 @@
     $('post-info').textContent = x ? 'Pripravil(a) ' + x.autor + ', naposledy upravil(a) ' + x.upravil + ' ' + kedy(x.upravene) + '.' : '';
     $('post-zmazat').hidden = !x;
     s.media = x && x.media ? x.media.slice() : []; s.nahrava = 0; kresliMedia();
-    znaky(); kresliNahlad();
+    znaky(); fbBlok(); kresliNahlad();
     $('dlg-post').showModal();
     (x ? fp.text : (kid ? fp.text : fp.klient)).focus();
   }
@@ -386,7 +409,7 @@
     var data = {
       klient: fp.klient.value, kampan: fp.kampan.value, datum: fp.datum.value, cas: fp.cas.value, typ: fp.typ.value,
       kanaly: Array.prototype.map.call(fp.querySelectorAll('[name="siet"]:checked'), function (i) { return i.value; }),
-      nazov: fp.nazov.value, text: fp.text.value, poznamka: fp.poznamka.value,
+      nazov: fp.nazov.value, text: fp.text.value, text_fb: textFb(), poznamka: fp.poznamka.value,
     };
     if (!x) data.stav = fp.stav.value;
     if (!data.klient) { toast('Vyberte klienta.'); return; }
@@ -504,13 +527,15 @@
     var b = e.target.closest('[data-zrus-k]'); if (!b) return;
     s[b.dataset.zrusK] = b.dataset.zrusK === 'kpin' ? null : ''; kresliKomChips(); kresliMedia();
   });
-  function citatZTextu() {
-    var t = fp.text; if (!s.post) return;
+  function citatZTextu(e) {
+    var t = e && e.target && e.target.name === 'text_fb' ? fp.text_fb : fp.text; if (!s.post) return;
     var v = t.value.slice(t.selectionStart, t.selectionEnd).trim();
     if (v) { s.kcit = v.slice(0, 300); kresliKomChips(); }
   }
   fp.text.addEventListener('mouseup', citatZTextu);
-  fp.text.addEventListener('keyup', function (e) { if (e.shiftKey) citatZTextu(); });
+  fp.text.addEventListener('keyup', function (e) { if (e.shiftKey) citatZTextu(e); });
+  fp.text_fb.addEventListener('mouseup', citatZTextu);
+  fp.text_fb.addEventListener('keyup', function (e) { if (e.shiftKey) citatZTextu(e); });
   $('post-kom').addEventListener('click', function (e) {
     var b = e.target.closest('[data-zmaz-kom]'), x = s.post; if (!b || !x || !confirm('Zmazať komentár?')) return;
     api('DELETE', '/api/plan/komentar?klient=' + encodeURIComponent(x.klient) + '&id=' + encodeURIComponent(x.id) + '&k=' + encodeURIComponent(b.dataset.zmazKom))
@@ -694,7 +719,7 @@
     $('nahlad').innerHTML = !n ? '<p class="e-hint">Vyberte sieť.</p>'
       : n === 'ig' ? nahladIg(typ, text, m)
       : n === 'tiktok' ? nahladTt(text, m)
-      : nahladFb(typ, text, m, n);
+      : nahladFb(typ, n === 'fb' && textFb().trim() ? textFb() : text, m, n);
   }
   $('nahlad-tabs').addEventListener('click', function (e) {
     var b = e.target.closest('[data-siet]'); if (!b) return; s.nahladSiet = b.dataset.siet; kresliNahlad();
