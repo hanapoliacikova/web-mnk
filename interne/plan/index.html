@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/schvalovanie/app.css?v=2">
   <link rel="stylesheet" href="/interne/kreativy/kreativy.css?v=2">
-  <link rel="stylesheet" href="/interne/plan/plan.css?v=2">
-  <script src="/interne/plan/plan.js?v=2" defer></script>
+  <link rel="stylesheet" href="/interne/plan/plan.css?v=5">
+  <script src="/interne/plan/plan.js?v=5" defer></script>
 </head>
 <body>
 <header class="wrap s-head">
@@ -53,11 +53,12 @@
       <div class="p-filtre">
         <label class="e-f"><span class="lbl">Klient</span><select id="f-klient"></select></label>
         <label class="e-f"><span class="lbl">Kampaň</span><select id="f-kampan"></select></label>
+        <button class="btn" type="button" id="poslat">Poslať klientovi</button>
         <button class="btn primary" type="button" id="novy-post">+ Nový post</button>
       </div>
     </div>
     <div class="p-kal" id="kal" aria-live="polite"></div>
-    <p class="e-hint">Post presuniete na iný deň potiahnutím. Kliknutím na deň pridáte nový post.</p>
+    <p class="e-hint">Post presuniete na iný deň potiahnutím. Kliknutím na deň pridáte nový post. Poslať klientovi pošle na schválenie všetky koncepty a posty z internej kontroly vybraného klienta v tomto mesiaci.<br>Farba bodky pri poste: <span class="p-leg"><i></i>koncept <i class="interna"></i>interná kontrola <i class="klient"></i>u klienta <i class="uprava"></i>na úpravu <i class="schvalene"></i>schválené</span>. Číslo je počet komentárov, oranžové = posledný napísal klient.</p>
   </section>
 
   <!-- klienti -->
@@ -107,6 +108,9 @@
         <label class="e-f"><span class="lbl">Typ</span><select name="typ">
           <option value="post">Post (fotka)</option><option value="karusel">Karusel</option><option value="reels">Reels</option>
           <option value="story">Story</option><option value="video">Video</option><option value="text">Len text</option></select></label>
+        <label class="e-f"><span class="lbl">Stav</span><select name="stav">
+          <option value="koncept">Koncept</option><option value="interna">Interná kontrola</option><option value="klient">U klienta (na schválenie)</option>
+          <option value="uprava">Na úpravu</option><option value="schvalene">Schválené</option><option value="zverejnene">Zverejnené</option></select></label>
         <fieldset class="e-f p-siete"><legend class="lbl">Siete</legend><div id="post-siete"></div></fieldset>
         <div class="e-f e-wide"><span class="lbl">Vizuály (viac obrázkov = karusel)</span>
           <div class="p-media" id="post-media"></div>
@@ -122,6 +126,27 @@
         <p class="e-hint">Náhľad je orientačný. Sieť môže text skrátiť alebo orezať obrázok inak.</p>
       </aside>
     </div>
+    <section class="p-pub" id="post-pub" hidden>
+      <h3>Zverejnenie na Instagram a Facebook</h3>
+      <div id="pub-info"></div>
+      <div class="p-pub-btns">
+        <button class="btn primary" type="button" id="pub-naplanovat">Naplánovať zverejnenie</button>
+        <button class="btn" type="button" id="pub-teraz">Zverejniť teraz</button>
+        <button class="btn link" type="button" id="pub-zrusit">Zrušiť naplánovanie</button>
+      </div>
+    </section>
+    <section class="p-kom" id="post-kom-obal" hidden>
+      <h3>Komentáre</h3>
+      <div class="p-kom-zoznam" id="post-kom"></div>
+      <div class="p-kom-novy">
+        <p class="e-hint" style="margin:0 0 6px">Ak sa komentár týka konkrétneho miesta, kliknite naň vo vizuáli hore alebo označte časť textu postu.</p>
+        <div class="p-kom-chips" id="kom-chips"></div>
+        <textarea id="kom-text" maxlength="3000" rows="2" placeholder="Napíšte komentár…" aria-label="Nový komentár"></textarea>
+        <div class="p-kom-btns"><label><input type="checkbox" id="kom-interny"> Len pre tím (klient neuvidí)</label>
+          <button class="btn" type="button" id="kom-pridat">Pridať komentár</button></div>
+      </div>
+      <details class="p-hist"><summary>História postu</summary><ol id="post-hist"></ol></details>
+    </section>
     <p class="e-hint" id="post-info"></p>
     <div class="p-dlg-btns">
       <button class="btn link" type="button" id="post-zmazat">Zmazať post</button>
@@ -140,6 +165,17 @@
     <div class="p-dlg-btns"><span class="p-grow"></span>
       <button class="btn" type="button" data-zavriet>Zrušiť</button>
       <button class="btn primary" type="submit">Uložiť</button></div>
+  </form>
+</dialog>
+<dialog class="p-dlg p-dlg-maly" id="dlg-odkaz">
+  <form method="dialog">
+    <h2 class="bb">Odkaz pre klienta</h2>
+    <p id="odkaz-info" style="margin:0"></p>
+    <label class="e-f"><span class="lbl">Odkaz (klient sa neprihlasuje, podpíše sa menom)</span><input id="odkaz-url" readonly></label>
+    <div class="p-dlg-btns"><span class="p-grow"></span>
+      <a class="btn" id="odkaz-otvorit" target="_blank" rel="noopener">Otvoriť</a>
+      <button class="btn primary" type="button" id="odkaz-kopirovat">Kopírovať odkaz</button>
+      <button class="btn" type="button" data-zavriet>Zavrieť</button></div>
   </form>
 </dialog>
 <div class="toast" id="toast" hidden></div>

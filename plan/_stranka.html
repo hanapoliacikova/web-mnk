@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Plán postov | Marketing na kľúč</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/schvalovanie/app.css?v=2">
+  <link rel="stylesheet" href="/plan/klient.css?v=2">
+  <script src="/plan/klient.js?v=2" defer></script>
+</head>
+<body>
+<header class="wrap s-head">
+  <div>
+    <a class="s-logo" href="/" aria-label="Marketing na kľúč"><img src="/assets/img/logo.png" alt="Marketing na kľúč" width="100" height="40"></a>
+    <h1 class="bb s-title" id="titul">Plán postov</h1>
+    <p class="s-intro">Pri každom poste kliknite na Schváliť, alebo napíšte komentár a kliknite na Chcem úpravu. Celý mesiac naraz schválite tlačidlom Schváliť celý plán.</p>
+  </div>
+  <div class="s-who">
+    <label for="meno">Kto schvaľuje</label>
+    <input id="meno" type="text" maxlength="80" autocomplete="name" placeholder="Vaše meno">
+  </div>
+</header>
+
+<div class="s-band">
+  <div class="wrap">
+    <div class="s-stats" role="group" aria-label="Zobraziť podľa stavu">
+      <button class="s-stat caka" type="button" data-filter="klient" aria-pressed="false"><span class="n" id="n-caka">0</span><span class="l">čaká</span></button>
+      <button class="s-stat uprava" type="button" data-filter="uprava" aria-pressed="false"><span class="n" id="n-uprava">0</span><span class="l">na úpravu</span></button>
+      <button class="s-stat ok" type="button" data-filter="schvalene" aria-pressed="false"><span class="n" id="n-ok">0</span><span class="l">schválené</span></button>
+    </div>
+    <button class="btn schvalit kp-vsetko" type="button" id="schvalit-plan" disabled>Schváliť celý plán</button>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="kp-bar">
+    <div class="kp-mesiac">
+      <button class="btn" type="button" id="m-pred" aria-label="Predchádzajúci mesiac">‹</button>
+      <h2 class="bb" id="m-nazov"></h2>
+      <button class="btn" type="button" id="m-dalsi" aria-label="Nasledujúci mesiac">›</button>
+    </div>
+    <label class="kp-filter" id="f-kampan-obal" hidden><span class="lbl">Kampaň</span><select id="f-kampan"></select></label>
+  </div>
+  <div class="s-msg" id="sprava" role="status"></div>
+  <section id="posty" aria-live="polite"></section>
+</main>
+
+<footer class="wrap s-foot">
+  Otázky k plánu? Napíšte nám na chcem@marketingnakluc.sk.
+</footer>
+<div class="toast" id="toast" hidden></div>
+</body>
+</html>
