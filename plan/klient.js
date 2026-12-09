@@ -140,7 +140,9 @@
       (c ? '<span class="kp-kampan">· ' + esc(c.nazov) + '</span>' : '') +
       '<span class="pill ' + st[0] + '">' + st[1] + '</span></div>' +
       (ucty(x.kanaly) ? '<div class="kp-ucty">' + esc(ucty(x.kanaly)) + '</div>' : '') +
-      '<div class="kp-text">' + esc(x.text) + '</div>' +
+      (x.text_fb ? '<div class="kp-tlbl">' + esc(x.kanaly.filter(function (n) { return n !== 'fb'; }).map(function (n) { return SIETE[n]; }).join(', ')) + '</div><div class="kp-text">' + esc(x.text) + '</div>' +
+        '<div class="kp-tlbl">Facebook</div><div class="kp-text">' + esc(x.text_fb) + '</div>'
+        : '<div class="kp-text">' + esc(x.text) + '</div>') +
       '<div class="kp-kom">' + kom + '</div>' +
       (x.stav === 'zverejnene' ? '' : '<form class="kp-form"><p class="kp-tip">Ak sa komentár týka konkrétneho miesta, kliknite naň vo vizuáli alebo označte časť textu.</p>' +
         (pend ? '<div class="kp-chips">' + pend + '</div>' : '') + '<textarea name="text" maxlength="3000" placeholder="Komentár alebo čo upraviť (nepovinné pri schválení)" aria-label="Komentár"></textarea>' +

@@ -135,7 +135,7 @@ async function igKrok(post, ucet, s) {
 async function fbKrok(post, stranka, s) {
   const token = await tokenStranky(stranka);
   const m = post.media.map(verejnaAdresa);
-  const message = post.text || '';
+  const message = post.text_fb || post.text || '';
   let id;
   if (!m.length) {
     id = (await graph('POST', `/${stranka}/feed`, { message }, token)).id;

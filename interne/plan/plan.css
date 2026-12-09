@@ -208,3 +208,9 @@
 .p-kom-chips:not(:empty) { margin-bottom: 6px; }
 .p-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--mata); border-radius: 99px; padding: 3px 4px 3px 10px; font-size: 13px; }
 .p-chip button { border: 0; background: var(--biela); width: 22px; height: 22px; border-radius: 50%; line-height: 1; }
+
+.p-fbiny { display: flex; gap: 8px; align-items: center; justify-content: flex-start; font-size: 14px; cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.e-f .p-fbiny input[type="checkbox"] { width: auto; padding: 0; margin: 0; flex: none; }
+#fb-text-wrap { display: grid; gap: 6px; margin-top: 8px; }
+#fb-text-wrap[hidden] { display: none; }
+#fb-text-wrap .btn.link { justify-self: start; }

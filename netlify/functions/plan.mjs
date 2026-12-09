@@ -268,7 +268,7 @@ export async function spracujRad(store, teraz = Date.now()) {
 function preKlienta(p) {
   return {
     id: p.id, klient: p.klient, kampan: p.kampan, datum: p.datum, cas: p.cas, kanaly: p.kanaly, typ: p.typ,
-    media: p.media, text: p.text, stav: p.stav,
+    media: p.media, text: p.text, text_fb: p.text_fb || '', stav: p.stav,
     komentare: (p.komentare || []).filter((k) => !k.interny).map(({ id, meno, text, cas, strana, miesto, citat }) => ({ id, meno, text, cas, strana, miesto, citat })),
   };
 }
@@ -290,6 +290,7 @@ function vycistiPost(b, klient, pred, kto) {
       .filter((f) => f.startsWith(`/api/plan/subor/${klient.id}/`) && NAZOV.test(f.split('/').pop()))
       .slice(0, MAX_MEDII),
     text: txt(b.text, 5000),
+    text_fb: kanaly.includes('fb') ? txt(b.text_fb, 5000) : '',
     poznamka: txt(b.poznamka, 1000),
     stav: pred ? pred.stav : (STAVY.includes(b.stav) ? b.stav : 'koncept'),
     komentare: pred ? pred.komentare || [] : [],

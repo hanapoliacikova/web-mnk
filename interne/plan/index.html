@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/schvalovanie/app.css?v=2">
   <link rel="stylesheet" href="/interne/kreativy/kreativy.css?v=2">
-  <link rel="stylesheet" href="/interne/plan/plan.css?v=5">
-  <script src="/interne/plan/plan.js?v=6" defer></script>
+  <link rel="stylesheet" href="/interne/plan/plan.css?v=6">
+  <script src="/interne/plan/plan.js?v=7" defer></script>
 </head>
 <body>
 <header class="wrap s-head">
@@ -117,7 +117,14 @@
           <div class="p-media" id="post-media"></div>
           <label class="btn p-nahrat">+ Pridať obrázky alebo video<input type="file" id="post-subory" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm" multiple hidden></label>
         </div>
-        <label class="e-f e-wide"><span class="lbl">Text postu</span><textarea name="text" maxlength="5000" rows="7"></textarea><span class="e-hint" id="post-znaky"></span></label>
+        <label class="e-f e-wide"><span class="lbl" id="text-lbl">Text postu</span><textarea name="text" maxlength="5000" rows="7"></textarea><span class="e-hint" id="post-znaky"></span></label>
+        <div class="e-f e-wide p-fbtext" id="fb-blok" hidden>
+          <label class="p-fbiny"><input type="checkbox" id="fb-iny"> Iný text pre Facebook (napríklad dlhší, bez hashtagov)</label>
+          <div id="fb-text-wrap" hidden>
+            <span class="lbl">Text pre Facebook</span><textarea name="text_fb" maxlength="5000" rows="9"></textarea>
+            <button class="btn link" type="button" id="fb-bez-hash">Skopírovať text z Instagramu bez hashtagov</button>
+          </div>
+        </div>
         <label class="e-f e-wide"><span class="lbl">Interný názov (nepovinné)</span><input name="nazov" maxlength="120" placeholder="Napríklad Premiéra, fotky z akcie"></label>
         <label class="e-f e-wide"><span class="lbl">Poznámka pre tím (klient ju neuvidí)</span><textarea name="poznamka" maxlength="1000" rows="2"></textarea></label>
       </div>
