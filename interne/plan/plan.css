@@ -187,3 +187,13 @@
 #dlg-odkaz a.btn { text-decoration: none; color: inherit; }
 .p-leg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--linka); margin: 0 4px 0 8px; }
 .p-leg i.interna { background: #C9A227; } .p-leg i.klient { background: #1F5FBF; } .p-leg i.uprava { background: var(--uprava); } .p-leg i.schvalene { background: var(--ok); }
+
+/* fáza 2: zverejňovanie */
+.p-meta { flex: 0 0 160px !important; }
+.p-pubi { font-size: 11px; font-weight: 700; line-height: 1; }
+.p-pubi.hotovo { color: var(--ok); } .p-pubi.chyba { color: #fff; background: var(--uprava); border-radius: 99px; padding: 1px 5px; } .p-pubi.caka, .p-pubi.spracuva { color: #1F5FBF; }
+.p-pub { border-top: 1px solid var(--linka); padding-top: 12px; }
+.p-pub h3 { margin: 0 0 8px; font-size: 16px; }
+.p-pub-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.p-pub-siete { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.p-pub-siete li.hotovo b { color: var(--ok); } .p-pub-siete li.chyba b, .p-pub-siete li.chyba small { color: var(--uprava); }

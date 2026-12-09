@@ -10,7 +10,7 @@
   var DNI_CELE = ['pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota', 'nedeľa'];
   var KUS = 4 * 1024 * 1024; // musí sedieť s KUS v netlify/functions/plan.mjs
   var MAX_STRANA = 2400;     // väčšie fotky sa pri nahrávaní zmenšia
-  var s = { token: '', ja: null, klienti: [], posty: [], mesiac: '', timHeslo: '', post: null, media: [], nahrava: 0, nahladSiet: 'ig' };
+  var s = { meta: null, token: '', ja: null, klienti: [], posty: [], mesiac: '', timHeslo: '', post: null, media: [], nahrava: 0, nahladSiet: 'ig' };
 
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -78,7 +78,7 @@
     document.querySelectorAll('#nav a').forEach(function (a) { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     sprava('');
     if (v === 'kalendar') kalendar();
-    if (v === 'klienti') kresliKlientov();
+    if (v === 'klienti') nacitajMeta().then(function () { kresliKlientov(); });
     if (v === 'tim') tim();
   }
   window.addEventListener('hashchange', route);
@@ -118,7 +118,20 @@
     return '<div class="p-riadok" data-id="' + esc(c.id || '') + '"><select data-f="siet">' +
       Object.keys(SIETE).map(function (k) { return '<option value="' + k + '"' + (c.siet === k ? ' selected' : '') + '>' + SIETE[k] + '</option>'; }).join('') +
       '</select><input type="text" data-f="nazov" maxlength="80" placeholder="Názov účtu, napr. CinemArt SK" value="' + esc(c.nazov) + '">' +
+      metaVyber(c) +
       '<button class="p-x" type="button" data-zmaz aria-label="Odstrániť">×</button></div>';
+  }
+  function metaVyber(c) {
+    if (!s.meta || !s.meta.nastavene) return '';
+    var ucty = s.meta.ucty.filter(function (u) { return u.siet === c.siet; });
+    if (c.siet !== 'ig' && c.siet !== 'fb') return '';
+    return '<select data-f="meta_id" class="p-meta" aria-label="Prepojený účet na zverejňovanie"><option value="">Neprepojené</option>' +
+      ucty.map(function (u) { return '<option value="' + esc(u.id) + '"' + (u.id === c.meta_id ? ' selected' : '') + '>' + esc(u.nazov) + '</option>'; }).join('') +
+      (c.meta_id && !ucty.some(function (u) { return u.id === c.meta_id; }) ? '<option value="' + esc(c.meta_id) + '" selected>Účet ' + esc(c.meta_id) + ' (bez prístupu)</option>' : '') + '</select>';
+  }
+  function nacitajMeta() {
+    if (s.meta) return Promise.resolve();
+    return api('GET', '/api/plan/meta').then(function (j) { s.meta = j; if (j.chyba) toast(j.chyba); }).catch(function () { s.meta = { nastavene: false, ucty: [] }; });
   }
   function riadokKampan(c) {
     return '<div class="p-riadok" data-id="' + esc(c.id || '') + '"><input type="color" data-f="farba" value="' + esc(c.farba || '#2B988F') + '" aria-label="Farba v kalendári">' +
@@ -170,6 +183,12 @@
       }).catch(function (err) { toast(err.message); });
     }
   });
+  $('klienti').addEventListener('change', function (e) {
+    var t = e.target; if (t.dataset.f !== 'siet') return;
+    var r = t.closest('.p-riadok'), stary = r.querySelector('[data-f="meta_id"]');
+    if (stary) stary.remove();
+    t.parentNode.querySelector('input[type="text"]').insertAdjacentHTML('afterend', metaVyber({ siet: t.value }));
+  });
   $('klienti').addEventListener('submit', function (e) {
     e.preventDefault(); var f = e.target, k = klient(f.dataset.id);
     var citaj = function (zoznam) {
@@ -179,7 +198,11 @@
         return o;
       });
     };
-    var data = { nazov: f.nazov.value, farba: k.farba, kanaly: citaj('kanaly'), kampane: citaj('kampane'), upravene: k.upravene };
+    var kanaly = citaj('kanaly').map(function (c) {
+      if (c.meta_id === undefined) { var st = k.kanaly.filter(function (x) { return x.id === c.id && x.siet === c.siet; })[0]; if (st && st.meta_id) c.meta_id = st.meta_id; }
+      return c;
+    });
+    var data = { nazov: f.nazov.value, farba: k.farba, kanaly: kanaly, kampane: citaj('kampane'), upravene: k.upravene };
     api('PUT', '/api/plan/klienti?id=' + encodeURIComponent(k.id), data).then(function (j) {
       s.klienti = s.klienti.map(function (x) { return x.id === k.id ? j.klient : x; });
       filtre(); kresliKlientov(); toast('Uložené.');
@@ -241,10 +264,23 @@
       (x.cas ? '<b>' + esc(x.cas) + '</b>' : '') +
       x.kanaly.map(function (n) { return '<span class="p-s ' + n + '">' + SKRATKY[n] + '</span>'; }).join('') +
       (kom ? '<span class="p-kc' + (posl.strana === 'klient' ? ' od-klienta' : '') + '" title="Komentáre: ' + kom + '">' + kom + '</span>' : '') +
-      '<span class="p-st" aria-label="' + esc(STAVY[x.stav] || '') + '"></span></span>' +
+      pubIkona(x) + '<span class="p-st" aria-label="' + esc(STAVY[x.stav] || '') + '"></span></span>' +
       '<span class="p-post-t">' + esc(titul) + '</span>' + (popis ? '<span class="p-post-k">' + esc(popis) + '</span>' : '') + '</button>';
   }
 
+  function pubStav(x) {
+    var pub = x.publikovanie; if (!pub) return '';
+    var v = Object.keys(pub.siete).map(function (k) { return pub.siete[k].stav; });
+    if (v.indexOf('chyba') >= 0) return 'chyba';
+    if (v.every(function (a) { return a === 'hotovo'; })) return 'hotovo';
+    if (v.indexOf('spracuva') >= 0 || v.indexOf('hotovo') >= 0) return 'spracuva';
+    return 'caka';
+  }
+  function pubIkona(x) {
+    var st = pubStav(x); if (!st) return '';
+    var t = { caka: ['⏱', 'Naplánované na zverejnenie'], spracuva: ['⏳', 'Zverejňuje sa'], hotovo: ['✓', 'Zverejnené automaticky'], chyba: ['!', 'Zverejnenie zlyhalo'] }[st];
+    return '<span class="p-pubi ' + st + '" title="' + t[1] + '">' + t[0] + '</span>';
+  }
   $('kal').addEventListener('click', function (e) {
     var b = e.target.closest('[data-post]');
     if (b) { otvorPost(s.posty.filter(function (x) { return x.id === b.dataset.post; })[0]); return; }
@@ -322,7 +358,7 @@
     fp.text.value = x ? x.text : '';
     fp.poznamka.value = x ? x.poznamka : '';
     fp.stav.value = x ? x.stav : 'koncept';
-    kresliKomentare();
+    kresliKomentare(); kresliPub();
     $('post-titul').textContent = x ? 'Upraviť post' : 'Nový post';
     $('post-stav').textContent = STAVY[x ? x.stav : 'koncept'];
     $('post-info').textContent = x ? 'Pripravil(a) ' + x.autor + ', naposledy upravil(a) ' + x.upravil + ' ' + kedy(x.upravene) + '.' : '';
@@ -372,9 +408,53 @@
     if (!x) return;
     api('POST', '/api/plan/stav', { klient: x.klient, ids: [x.id], stav: st }).then(function (j) {
       if (j.posty[0]) { x.stav = j.posty[0].stav; x.historia = j.posty[0].historia; x.komentare = j.posty[0].komentare; }
-      toast('Stav: ' + STAVY[st] + '.'); kresliKomentare(); kresliKalendar();
+      if (j.posty[0]) { if (j.posty[0].publikovanie) x.publikovanie = j.posty[0].publikovanie; else delete x.publikovanie; }
+      toast('Stav: ' + STAVY[st] + '.'); kresliKomentare(); kresliPub(); kresliKalendar();
     }).catch(function (err) { toast(err.message); fp.stav.value = x.stav; $('post-stav').textContent = STAVY[x.stav]; });
   });
+  function kresliPub() {
+    var x = s.post, el = $('post-pub');
+    var meta = x && x.kanaly.some(function (n) { return n === 'ig' || n === 'fb'; });
+    el.hidden = !x || !meta || (x.stav !== 'schvalene' && !x.publikovanie);
+    if (el.hidden) return;
+    var pub = x.publikovanie, st = pubStav(x);
+    var html = '';
+    if (!pub) {
+      html = '<p class="e-hint" style="margin:0">' + (x.cas ? 'Post je schválený. Naplánujte ho a ' + esc(x.datum.split('-').reverse().join('.')) + ' o ' + esc(x.cas) + ' sa sám zverejní na ' +
+        x.kanaly.filter(function (n) { return n === 'ig' || n === 'fb'; }).map(function (n) { return SIETE[n]; }).join(' a ') + '.' : 'Na naplánovanie doplňte čas a uložte post.') +
+        (x.kanaly.some(function (n) { return n === 'tiktok' || n === 'linkedin'; }) ? ' TikTok a LinkedIn treba zatiaľ zverejniť ručne.' : '') + '</p>';
+    } else {
+      html = '<ul class="p-pub-siete">' + Object.keys(pub.siete).map(function (n) {
+        var z = pub.siete[n];
+        var t = { caka: 'naplánované na ' + kedy(pub.cas_utc), spracuva: 'zverejňuje sa…', hotovo: 'zverejnené', chyba: 'nepodarilo sa' }[z.stav];
+        return '<li class="' + z.stav + '"><b>' + SIETE[n] + ':</b> ' + t + (z.odkaz ? ' <a href="' + esc(z.odkaz) + '" target="_blank" rel="noopener">otvoriť príspevok</a>' : '') +
+          (z.chyba ? '<br><small>' + esc(z.chyba) + '</small>' : '') + '</li>';
+      }).join('') + '</ul>';
+    }
+    $('pub-info').innerHTML = html;
+    var mozno = x.stav === 'schvalene' && (!pub || st === 'chyba' && Object.keys(pub.siete).every(function (n) { return pub.siete[n].stav !== 'hotovo'; }));
+    $('pub-naplanovat').hidden = !mozno || !x.cas;
+    $('pub-teraz').hidden = !mozno;
+    $('pub-zrusit').hidden = st !== 'caka';
+  }
+  function pub(akcia) {
+    var x = s.post; if (!x) return;
+    if (akcia === 'teraz' && !confirm('Zverejniť tento post hneď teraz?')) return;
+    var b = akcia === 'zrusit' ? { zrusit: true } : akcia === 'teraz' ? { teraz: true } : {};
+    if (x.publikovanie && akcia !== 'zrusit') b.znova = true;
+    ['pub-naplanovat', 'pub-teraz', 'pub-zrusit'].forEach(function (id) { $(id).disabled = true; });
+    api('POST', '/api/plan/naplanovat?klient=' + encodeURIComponent(x.klient) + '&id=' + encodeURIComponent(x.id), b).then(function (j) {
+      x = s.post = j.post; s.posty = s.posty.map(function (p) { return p.id === x.id ? x : p; });
+      fp.stav.value = x.stav; $('post-stav').textContent = STAVY[x.stav];
+      kresliPub(); kresliKomentare(); kresliKalendar();
+      toast(akcia === 'zrusit' ? 'Naplánovanie je zrušené.' : akcia === 'teraz' ? (pubStav(x) === 'hotovo' ? 'Zverejnené.' : pubStav(x) === 'chyba' ? 'Zverejnenie zlyhalo, pozrite chybu.' : 'Zverejňuje sa, video môže trvať pár minút.') : 'Naplánované.');
+    }).catch(function (err) { toast(err.message); }).then(function () {
+      ['pub-naplanovat', 'pub-teraz', 'pub-zrusit'].forEach(function (id) { $(id).disabled = false; });
+    });
+  }
+  $('pub-naplanovat').addEventListener('click', function () { pub('naplanovat'); });
+  $('pub-teraz').addEventListener('click', function () { pub('teraz'); });
+  $('pub-zrusit').addEventListener('click', function () { pub('zrusit'); });
   function kresliKomentare() {
     var x = s.post;
     $('post-kom-obal').hidden = !x;
@@ -456,10 +536,11 @@
       img.onload = function () {
         var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, MAX_STRANA / Math.max(w, h));
         URL.revokeObjectURL(url);
-        if (k === 1 && file.size <= 1.5 * 1024 * 1024) return ok(file);
+        // Instagram cez API berie len JPG, preto PNG a WebP vždy prevedieme
+        if (k === 1 && file.type === 'image/jpeg' && file.size <= 1.5 * 1024 * 1024) return ok(file);
         var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
         var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
-        c.toBlob(function (b) { ok(b && b.size < file.size ? b : file); }, 'image/jpeg', 0.88);
+        c.toBlob(function (b) { ok(b && (b.size < file.size || file.type !== 'image/jpeg') ? b : file); }, 'image/jpeg', 0.9);
       };
       img.onerror = function () { URL.revokeObjectURL(url); ok(file); };
       img.src = url;
