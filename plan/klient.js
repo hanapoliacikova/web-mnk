@@ -9,7 +9,7 @@
   var DNI = ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   var kod = (location.pathname.split('/')[2] || '').toLowerCase();
   var params = new URLSearchParams(location.search);
-  var s = { mesiac: '', kampan: params.get('kampan') || '', filter: '', klient: null, posty: [] };
+  var s = { pin: {}, cit: {}, mesiac: '', kampan: params.get('kampan') || '', filter: '', klient: null, posty: [] };
 
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -116,14 +116,21 @@
   function karta(x) {
     var c = kampan(x.kampan), st = STAVY[x.stav] || STAVY.klient, m = x.media || [];
     var media = m.length
-      ? '<div class="kp-slides">' + m.map(function (f) {
-        return jeVideo(f) ? '<video src="' + esc(f) + '#t=0.1" controls playsinline preload="metadata"></video>' : '<img src="' + esc(f) + '" alt="" loading="lazy">';
+      ? '<div class="kp-slides">' + m.map(function (f, i) {
+        if (jeVideo(f)) return '<div class="kp-sl"><video src="' + esc(f) + '#t=0.1" controls playsinline preload="metadata"></video></div>';
+        var piny = (x.komentare || []).map(function (k, ki) { return k.miesto && k.miesto.m === i ? pin(k.miesto, ki + 1) : ''; }).join('');
+        var nov = s.pin[x.id] && s.pin[x.id].m === i ? pin(s.pin[x.id], '+', 'novy') : '';
+        return '<div class="kp-sl" data-m="' + i + '"><img src="' + esc(f) + '" alt="" loading="lazy" draggable="false">' + piny + nov + '</div>';
       }).join('') + '</div>' + (m.length > 1 ? '<span class="kp-cnt">1/' + m.length + '</span><button class="kp-sip vl" type="button" data-sip="-1" aria-label="Predchádzajúci">‹</button><button class="kp-sip vp" type="button" data-sip="1" aria-label="Ďalší">›</button>' : '')
       : '<div class="kp-bez">' + (x.typ === 'text' ? 'Len text' : 'Vizuál pripravujeme') + '</div>';
-    var kom = (x.komentare || []).map(function (k) {
-      return '<div class="kp-k ' + (k.strana === 'klient' ? 'klient' : 'tim') + '"><b>' + esc(k.meno) + '</b>' + (k.strana === 'tim' ? ' <small>Marketing na kľúč</small>' : '') +
-        '<small>' + esc(kedy(k.cas)) + '</small><p>' + esc(k.text) + '</p></div>';
+    var kom = (x.komentare || []).map(function (k, ki) {
+      return '<div class="kp-k ' + (k.strana === 'klient' ? 'klient' : 'tim') + '">' + (k.miesto ? '<span class="kp-pin-c">' + (ki + 1) + '</span>' : '') +
+        '<b>' + esc(k.meno) + '</b>' + (k.strana === 'tim' ? ' <small>Marketing na kľúč</small>' : '') +
+        '<small>' + esc(kedy(k.cas)) + (k.miesto && m.length > 1 ? ' · vizuál ' + (k.miesto.m + 1) : '') + '</small>' +
+        (k.citat ? '<q>' + esc(k.citat) + '</q>' : '') + '<p>' + esc(k.text) + '</p></div>';
     }).join('');
+    var pend = (s.pin[x.id] ? '<span class="kp-chip">📍 Miesto vo vizuáli' + (m.length > 1 ? ' ' + (s.pin[x.id].m + 1) : '') + ' <button type="button" data-zrus="pin" aria-label="Zrušiť miesto">×</button></span>' : '') +
+      (s.cit[x.id] ? '<span class="kp-chip">„' + esc(s.cit[x.id].length > 60 ? s.cit[x.id].slice(0, 60) + '…' : s.cit[x.id]) + '“ <button type="button" data-zrus="cit" aria-label="Zrušiť citát">×</button></span>' : '');
     var mozeSchvalit = x.stav === 'klient' || x.stav === 'uprava';
     return '<article class="kp-post" data-id="' + esc(x.id) + '" data-stav="' + esc(x.stav) + '" style="--farba:' + esc((c && c.farba) || '#226D6E') + '">' +
       '<div class="kp-media">' + media + '</div>' +
@@ -135,14 +142,42 @@
       (ucty(x.kanaly) ? '<div class="kp-ucty">' + esc(ucty(x.kanaly)) + '</div>' : '') +
       '<div class="kp-text">' + esc(x.text) + '</div>' +
       '<div class="kp-kom">' + kom + '</div>' +
-      (x.stav === 'zverejnene' ? '' : '<form class="kp-form"><textarea name="text" maxlength="3000" placeholder="Komentár alebo čo upraviť (nepovinné pri schválení)" aria-label="Komentár"></textarea>' +
+      (x.stav === 'zverejnene' ? '' : '<form class="kp-form"><p class="kp-tip">Ak sa komentár týka konkrétneho miesta, kliknite naň vo vizuáli alebo označte časť textu.</p>' +
+        (pend ? '<div class="kp-chips">' + pend + '</div>' : '') + '<textarea name="text" maxlength="3000" placeholder="Komentár alebo čo upraviť (nepovinné pri schválení)" aria-label="Komentár"></textarea>' +
         '<div class="kp-btns">' + (mozeSchvalit ? '<button class="btn schvalit" type="button" data-a="schvalit">Schváliť</button>' : '<span class="kp-ok">Schválené, ďakujeme.</span>') +
         '<button class="btn upravit" type="button" data-a="uprava">Chcem úpravu</button>' +
         '<button class="btn link" type="button" data-a="komentar">Len pridať komentár</button></div></form>') +
       '</div></article>';
   }
 
+  function pin(mi, n, trieda) {
+    return '<span class="kp-pin' + (trieda ? ' ' + trieda : '') + '" style="left:' + mi.x + '%;top:' + mi.y + '%">' + n + '</span>';
+  }
+  function zachovajText(id, fn) {
+    var t = document.querySelector('[data-id="' + id + '"] textarea'), v = t ? t.value : '';
+    fn(); kresli();
+    t = document.querySelector('[data-id="' + id + '"] textarea'); if (t) { t.value = v; t.focus(); }
+  }
+  $('posty').addEventListener('mouseup', function (e) {
+    var tx = e.target.closest('.kp-text'); if (!tx) return;
+    var sel = String(window.getSelection() || '').trim(); if (!sel) return;
+    var id = tx.closest('[data-id]').dataset.id;
+    if (!document.querySelector('[data-id="' + id + '"] textarea')) return;
+    zachovajText(id, function () { s.cit[id] = sel.slice(0, 300); });
+  });
   $('posty').addEventListener('click', function (e) {
+    var img = e.target.closest('.kp-sl img');
+    if (img) {
+      var id = img.closest('[data-id]').dataset.id;
+      if (!document.querySelector('[data-id="' + id + '"] textarea')) return;
+      var r = img.getBoundingClientRect(), sl = img.closest('.kp-slides'), left = sl.scrollLeft;
+      var mi = { m: Number(img.parentNode.dataset.m), x: Math.round((e.clientX - r.left) / r.width * 1000) / 10, y: Math.round((e.clientY - r.top) / r.height * 1000) / 10 };
+      zachovajText(id, function () { s.pin[id] = mi; });
+      var nsl = document.querySelector('[data-id="' + id + '"] .kp-slides'); if (nsl) nsl.scrollLeft = left;
+      return;
+    }
+    var zr = e.target.closest('[data-zrus]');
+    if (zr) { var zid = zr.closest('[data-id]').dataset.id; zachovajText(zid, function () { delete s[zr.dataset.zrus][zid]; }); return; }
     var sip = e.target.closest('[data-sip]');
     if (sip) {
       var sl = sip.parentNode.querySelector('.kp-slides');
@@ -154,7 +189,9 @@
     var kto = meno(); if (!kto) return;
     if ((a === 'uprava' || a === 'komentar') && !text) { toast(a === 'uprava' ? 'Napíšte, čo upraviť.' : 'Napíšte komentár.'); karta.querySelector('textarea').focus(); return; }
     b.disabled = true;
-    api('POST', { akcia: a, id: karta.dataset.id, meno: kto, text: text }).then(function (j) {
+    var pid = karta.dataset.id;
+    api('POST', { akcia: a, id: pid, meno: kto, text: text, miesto: text ? s.pin[pid] : undefined, citat: text ? s.cit[pid] : undefined }).then(function (j) {
+      delete s.pin[pid]; delete s.cit[pid];
       s.posty = s.posty.map(function (x) { return x.id === j.post.id ? j.post : x; });
       kresli();
       toast(a === 'schvalit' ? 'Schválené, ďakujeme.' : a === 'uprava' ? 'Poslané na úpravu.' : 'Komentár je pridaný.');

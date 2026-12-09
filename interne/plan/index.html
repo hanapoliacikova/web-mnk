@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/schvalovanie/app.css?v=2">
   <link rel="stylesheet" href="/interne/kreativy/kreativy.css?v=2">
-  <link rel="stylesheet" href="/interne/plan/plan.css?v=4">
-  <script src="/interne/plan/plan.js?v=4" defer></script>
+  <link rel="stylesheet" href="/interne/plan/plan.css?v=5">
+  <script src="/interne/plan/plan.js?v=5" defer></script>
 </head>
 <body>
 <header class="wrap s-head">
@@ -139,6 +139,8 @@
       <h3>Komentáre</h3>
       <div class="p-kom-zoznam" id="post-kom"></div>
       <div class="p-kom-novy">
+        <p class="e-hint" style="margin:0 0 6px">Ak sa komentár týka konkrétneho miesta, kliknite naň vo vizuáli hore alebo označte časť textu postu.</p>
+        <div class="p-kom-chips" id="kom-chips"></div>
         <textarea id="kom-text" maxlength="3000" rows="2" placeholder="Napíšte komentár…" aria-label="Nový komentár"></textarea>
         <div class="p-kom-btns"><label><input type="checkbox" id="kom-interny"> Len pre tím (klient neuvidí)</label>
           <button class="btn" type="button" id="kom-pridat">Pridať komentár</button></div>

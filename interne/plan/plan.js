@@ -343,7 +343,7 @@
 
   function otvorPost(x, datum) {
     if (!s.klienti.length) { toast('Najprv pridajte klienta v časti Klienti a kampane.'); location.hash = 'klienti'; return; }
-    s.post = x || null; s.dlg = (s.dlg || 0) + 1;
+    s.post = x || null; s.dlg = (s.dlg || 0) + 1; s.kpin = null; s.kcit = '';
     var kid = x ? x.klient : ($('f-klient').value || (s.klienti.length === 1 ? s.klienti[0].id : ''));
     var k = klient(kid);
     fp.reset();
@@ -460,12 +460,13 @@
     $('post-kom-obal').hidden = !x;
     if (!x) return;
     var kom = x.komentare || [];
-    $('post-kom').innerHTML = kom.length ? kom.map(function (k) {
-      return '<div class="p-k ' + (k.strana === 'klient' ? 'klient' : k.interny ? 'interny' : 'tim') + '"><div><b>' + esc(k.meno) + '</b>' +
-        '<small>' + (k.strana === 'klient' ? 'klient · ' : k.interny ? 'len pre tím · ' : '') + esc(kedy(k.cas)) + '</small>' +
+    $('post-kom').innerHTML = kom.length ? kom.map(function (k, ki) {
+      return '<div class="p-k ' + (k.strana === 'klient' ? 'klient' : k.interny ? 'interny' : 'tim') + '"><div>' + (k.miesto ? '<span class="p-pin-c">' + (ki + 1) + '</span>' : '') + '<b>' + esc(k.meno) + '</b>' +
+        '<small>' + (k.strana === 'klient' ? 'klient · ' : k.interny ? 'len pre tím · ' : '') + esc(kedy(k.cas)) + (k.miesto ? ' · vizuál ' + (k.miesto.m + 1) : '') + '</small>' +
         (k.strana !== 'klient' ? '<button type="button" class="p-x" data-zmaz-kom="' + esc(k.id) + '" aria-label="Zmazať komentár">×</button>' : '') +
-        '</div><p>' + esc(k.text) + '</p></div>';
+        '</div>' + (k.citat ? '<q>' + esc(k.citat) + '</q>' : '') + '<p>' + esc(k.text) + '</p></div>';
     }).join('') : '<p class="e-hint" style="margin:0">Zatiaľ bez komentárov.</p>';
+    kresliKomChips();
     $('kom-interny').checked = x.stav === 'koncept' || x.stav === 'interna';
     $('post-hist').innerHTML = (x.historia || []).slice().reverse().map(function (h) {
       return '<li><small>' + esc(kedy(h.cas)) + '</small> ' + esc(h.kto) + ': ' + esc(h.co) + '</li>';
@@ -473,16 +474,33 @@
   }
   function poKomentari(j) {
     var x = s.post; if (!x || x.id !== j.post.id) return;
-    x.komentare = j.post.komentare; kresliKomentare();
+    x.komentare = j.post.komentare; s.kpin = null; s.kcit = ''; kresliKomentare(); kresliMedia();
     s.posty = s.posty.map(function (p) { return p.id === x.id ? Object.assign(p, { komentare: j.post.komentare }) : p; });
     kresliKalendar();
   }
   $('kom-pridat').addEventListener('click', function () {
     var x = s.post, text = $('kom-text').value.trim(); if (!x) return;
     if (!text) { toast('Napíšte komentár.'); $('kom-text').focus(); return; }
-    api('POST', '/api/plan/komentar?klient=' + encodeURIComponent(x.klient) + '&id=' + encodeURIComponent(x.id), { text: text, interny: $('kom-interny').checked })
+    api('POST', '/api/plan/komentar?klient=' + encodeURIComponent(x.klient) + '&id=' + encodeURIComponent(x.id), { text: text, interny: $('kom-interny').checked, miesto: s.kpin || undefined, citat: s.kcit || undefined })
       .then(function (j) { $('kom-text').value = ''; poKomentari(j); }).catch(function (err) { toast(err.message); });
   });
+  function kresliKomChips() {
+    var c = '';
+    if (s.kpin) c += '<span class="p-chip">📍 Miesto vo vizuáli ' + (s.kpin.m + 1) + ' <button type="button" data-zrus-k="kpin" aria-label="Zrušiť miesto">×</button></span>';
+    if (s.kcit) c += '<span class="p-chip">„' + esc(s.kcit.length > 60 ? s.kcit.slice(0, 60) + '…' : s.kcit) + '“ <button type="button" data-zrus-k="kcit" aria-label="Zrušiť citát">×</button></span>';
+    $('kom-chips').innerHTML = c;
+  }
+  $('kom-chips').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-zrus-k]'); if (!b) return;
+    s[b.dataset.zrusK] = b.dataset.zrusK === 'kpin' ? null : ''; kresliKomChips(); kresliMedia();
+  });
+  function citatZTextu() {
+    var t = fp.text; if (!s.post) return;
+    var v = t.value.slice(t.selectionStart, t.selectionEnd).trim();
+    if (v) { s.kcit = v.slice(0, 300); kresliKomChips(); }
+  }
+  fp.text.addEventListener('mouseup', citatZTextu);
+  fp.text.addEventListener('keyup', function (e) { if (e.shiftKey) citatZTextu(); });
   $('post-kom').addEventListener('click', function (e) {
     var b = e.target.closest('[data-zmaz-kom]'), x = s.post; if (!b || !x || !confirm('Zmazať komentár?')) return;
     api('DELETE', '/api/plan/komentar?klient=' + encodeURIComponent(x.klient) + '&id=' + encodeURIComponent(x.id) + '&k=' + encodeURIComponent(b.dataset.zmazKom))
@@ -565,13 +583,21 @@
   function kresliMedia(percent) {
     $('post-media').innerHTML = s.media.map(function (f, i) {
       return '<div class="p-m"><span class="p-m-n">' + (i + 1) + '</span>' +
-        (jeVideo(f) ? '<video src="' + esc(f) + '#t=0.1" muted preload="metadata"></video>' : '<img src="' + esc(f) + '" alt="">') +
+        (jeVideo(f) ? '<video src="' + esc(f) + '#t=0.1" muted preload="metadata"></video>' : '<img src="' + esc(f) + '" alt="" data-pin="' + i + '" draggable="false">' +
+          (s.post ? (s.post.komentare || []).map(function (k, ki) { return k.miesto && k.miesto.m === i && s.post.media[i] === f ? '<span class="p-pin" style="left:' + k.miesto.x + '%;top:' + k.miesto.y + '%">' + (ki + 1) + '</span>' : ''; }).join('') : '') +
+          (s.kpin && s.kpin.m === i ? '<span class="p-pin novy" style="left:' + s.kpin.x + '%;top:' + s.kpin.y + '%">+</span>' : '')) +
         '<div class="p-m-btns">' + (i ? '<button type="button" data-m="vlavo" data-i="' + i + '" aria-label="Posunúť dopredu">←</button>' : '') +
         (i < s.media.length - 1 ? '<button type="button" data-m="vpravo" data-i="' + i + '" aria-label="Posunúť dozadu">→</button>' : '') +
         '<button type="button" data-m="zmaz" data-i="' + i + '" aria-label="Odstrániť">×</button></div></div>';
     }).join('') + (s.nahrava ? '<div class="p-m nahrava">Nahrávam ' + s.nahrava + '…<br>' + (percent || 0) + ' %</div>' : '');
   }
   $('post-media').addEventListener('click', function (e) {
+    var img = e.target.closest('img[data-pin]');
+    if (img && s.post) {
+      var r = img.getBoundingClientRect();
+      s.kpin = { m: Number(img.dataset.pin), x: Math.round((e.clientX - r.left) / r.width * 1000) / 10, y: Math.round((e.clientY - r.top) / r.height * 1000) / 10 };
+      kresliMedia(); kresliKomChips(); $('kom-text').focus(); return;
+    }
     var b = e.target.closest('[data-m]'); if (!b) return;
     var i = Number(b.dataset.i), m = s.media;
     if (b.dataset.m === 'zmaz') m.splice(i, 1);

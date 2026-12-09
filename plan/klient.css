@@ -48,3 +48,17 @@
 .kp-btns .btn.schvalit { flex: 0 0 auto; }
 .kp-btns .btn.upravit { flex: 0 0 auto; }
 .kp-ok { color: var(--ok); font-weight: 600; font-size: 14px; }
+
+/* komentár na miesto vo vizuáli alebo časť textu */
+.kp-sl { position: relative; flex: 0 0 100%; width: 100%; scroll-snap-align: start; }
+.kp-slides > .kp-sl > img, .kp-slides > .kp-sl > video { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: #111; }
+.kp-slides > .kp-sl > video { object-fit: contain; }
+.kp-sl img { cursor: crosshair; }
+.kp-pin { position: absolute; transform: translate(-50%, -50%); min-width: 24px; height: 24px; border-radius: 99px; background: var(--uprava); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 6px; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); pointer-events: none; }
+.kp-pin.novy { background: var(--petrol); }
+.kp-pin-c { display: inline-flex; min-width: 20px; height: 20px; border-radius: 99px; background: var(--uprava); color: #fff; font-size: 11px; font-weight: 700; align-items: center; justify-content: center; margin-right: 6px; padding: 0 5px; }
+.kp-k q { display: block; margin: 4px 0 0; padding-left: 8px; border-left: 3px solid var(--linka); color: var(--seda); font-style: italic; }
+.kp-tip { margin: 0 0 6px; font-size: 13px; color: var(--seda); }
+.kp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.kp-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--mata); border-radius: 99px; padding: 3px 4px 3px 10px; font-size: 13px; }
+.kp-chip button { border: 0; background: var(--biela); width: 22px; height: 22px; border-radius: 50%; line-height: 1; }

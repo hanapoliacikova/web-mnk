@@ -197,3 +197,14 @@
 .p-pub-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .p-pub-siete { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .p-pub-siete li.hotovo b { color: var(--ok); } .p-pub-siete li.chyba b, .p-pub-siete li.chyba small { color: var(--uprava); }
+
+/* komentár na miesto vo vizuáli alebo časť textu */
+.p-m img[data-pin] { cursor: crosshair; }
+.p-pin { position: absolute; transform: translate(-50%, -50%); min-width: 18px; height: 18px; border-radius: 99px; background: var(--uprava); color: #fff; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 4px; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); pointer-events: none; }
+.p-pin.novy { background: var(--petrol); }
+.p-pin-c { display: inline-flex; min-width: 18px; height: 18px; border-radius: 99px; background: var(--uprava); color: #fff; font-size: 10px; font-weight: 700; align-items: center; justify-content: center; padding: 0 4px; }
+.p-k q { display: block; margin: 4px 0 0; padding-left: 8px; border-left: 3px solid var(--linka); color: var(--seda); font-style: italic; }
+.p-kom-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.p-kom-chips:not(:empty) { margin-bottom: 6px; }
+.p-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--mata); border-radius: 99px; padding: 3px 4px 3px 10px; font-size: 13px; }
+.p-chip button { border: 0; background: var(--biela); width: 22px; height: 22px; border-radius: 50%; line-height: 1; }

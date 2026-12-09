@@ -162,9 +162,21 @@ async function najdiPost(store, kid, id) {
   const p = mes && (await store.get(`posty/${kid}/${mes}/${id}`, { type: 'json' }));
   return p ? { p, kluc: `posty/${kid}/${mes}/${id}` } : null;
 }
-function pridajKomentar(p, meno, text, strana, interny) {
+// miesto = {m: poradie vizuálu, x, y v %}, citat = označená časť textu postu
+function kdeKomentar(b, p) {
+  const o = {};
+  const mi = b && b.miesto;
+  if (mi && Number.isInteger(mi.m) && mi.m >= 0 && mi.m < (p.media || []).length) {
+    const x = Number(mi.x), y = Number(mi.y);
+    if (x >= 0 && x <= 100 && y >= 0 && y <= 100) o.miesto = { m: mi.m, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+  }
+  const c = txt(b && b.citat, 300);
+  if (c) o.citat = c;
+  return o;
+}
+function pridajKomentar(p, meno, text, strana, interny, kde = {}) {
   p.komentare = (p.komentare || []).slice(-(MAX_KOMENTAROV - 1));
-  const k = { id: randomBytes(5).toString('hex'), meno, text, cas: new Date().toISOString(), strana };
+  const k = { id: randomBytes(5).toString('hex'), meno, text, cas: new Date().toISOString(), strana, ...kde };
   if (interny) k.interny = true;
   p.komentare.push(k);
   return k;
@@ -226,7 +238,7 @@ function preKlienta(p) {
   return {
     id: p.id, klient: p.klient, kampan: p.kampan, datum: p.datum, cas: p.cas, kanaly: p.kanaly, typ: p.typ,
     media: p.media, text: p.text, stav: p.stav,
-    komentare: (p.komentare || []).filter((k) => !k.interny).map(({ id, meno, text, cas, strana }) => ({ id, meno, text, cas, strana })),
+    komentare: (p.komentare || []).filter((k) => !k.interny).map(({ id, meno, text, cas, strana, miesto, citat }) => ({ id, meno, text, cas, strana, miesto, citat })),
   };
 }
 
@@ -370,14 +382,14 @@ export async function handle(req, store) {
       const p = n.p, text = txt(b.text, 3000);
       if (b.akcia === 'komentar') {
         if (!text) return json({ chyba: 'Napíšte komentár.' }, 400);
-        pridajKomentar(p, meno, text, 'klient');
+        pridajKomentar(p, meno, text, 'klient', false, kdeKomentar(b, p));
       } else if (b.akcia === 'uprava') {
         if (!text) return json({ chyba: 'Napíšte, čo upraviť.' }, 400);
-        pridajKomentar(p, meno, text, 'klient');
+        pridajKomentar(p, meno, text, 'klient', false, kdeKomentar(b, p));
         zmenStav(p, 'uprava', kto);
       } else if (b.akcia === 'schvalit') {
         if (p.stav === 'zverejnene') return json({ chyba: 'Post už je zverejnený.' }, 400);
-        if (text) pridajKomentar(p, meno, text, 'klient');
+        if (text) pridajKomentar(p, meno, text, 'klient', false, kdeKomentar(b, p));
         zmenStav(p, 'schvalene', kto);
       } else return json({ chyba: 'Neznáma akcia.' }, 400);
       await store.setJSON(n.kluc, p);
@@ -542,7 +554,7 @@ export async function handle(req, store) {
         const b = await telo(req, 20000);
         const text = txt(b.text, 3000);
         if (!text) return json({ chyba: 'Napíšte komentár.' }, 400);
-        pridajKomentar(n.p, ja.meno, text, 'tim', Boolean(b.interny));
+        pridajKomentar(n.p, ja.meno, text, 'tim', Boolean(b.interny), kdeKomentar(b, n.p));
       } else if (m === 'DELETE') {
         n.p.komentare = (n.p.komentare || []).filter((k) => k.id !== q('k'));
       } else return json({ chyba: 'Nepodporovaná metóda.' }, 405);
