@@ -556,6 +556,13 @@ export async function handle(req, store) {
       return json({ ok: true, posty });
     }
 
+    if (cast === 'test-mail' && m === 'POST') {
+      const u = await store.get(`pouzivatelia/${ja.login}`, { type: 'json' });
+      if (!u || !u.email) return json({ chyba: 'Najprv si v sekcii Tím doplňte e-mail.' }, 400);
+      const r = await posliMail({ komu: u.email, predmet: 'MNK Plán: testovací e-mail', riadky: ['Ahoj ' + u.meno + ', upozornenia z MNK Plánu fungujú.'], odkaz: `${(process.env.URL || 'https://marketingnakluc.sk').replace(/\/+$/, '')}/interne/plan/`, tlacidlo: 'Otvoriť MNK Plán' });
+      return r.ok ? json({ ok: true, komu: u.email, od: process.env.MAIL_OD || 'MNK Plán <plan@marketingnakluc.sk>' }) : json({ chyba: r.chyba, komu: u.email }, 502);
+    }
+
     if (cast === 'meta' && m === 'GET') {
       if (!metaNastavene()) return json({ nastavene: false, ucty: [] });
       try { return json({ nastavene: true, ucty: await zoznamUctov() }); }

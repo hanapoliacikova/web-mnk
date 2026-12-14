@@ -68,6 +68,16 @@
       .then(function (j) { s.token = j.token; ls('mnk-plan-token', j.token); $('l-heslo').value = ''; return prihlaseny(j.ja); })
       .catch(function (err) { $('login-msg').textContent = err.message; $('login-msg').classList.add('chyba'); });
   });
+  $('export-pdf').addEventListener('click', function () {
+    var kid = $('f-klient').value;
+    if (!kid) { toast('Najprv vo filtri vyberte klienta.'); $('f-klient').focus(); return; }
+    window.open('/plan/pdf/?klient=' + encodeURIComponent(kid) + '&m=' + s.mesiac + ($('f-kampan').value ? '&kampan=' + encodeURIComponent($('f-kampan').value) : '') + '&tlac=1', '_blank');
+  });
+  $('test-mail').addEventListener('click', function () {
+    toast('Posielam testovací e-mail…');
+    api('POST', '/api/plan/test-mail', {}).then(function (j) { sprava('Testovací e-mail odišiel na ' + j.komu + ' (odosielateľ ' + j.od + '). Ak nepríde do pár minút, pozrite spam.'); })
+      .catch(function (err) { sprava('E-mail neodišiel. ' + err.message, true); });
+  });
   $('odhlasit').addEventListener('click', function () { api('POST', '/api/plan/odhlasit').catch(function () {}).then(function () { odhlas(''); }); });
   $('zmena-hesla').addEventListener('click', function () { $('f-heslo').reset(); $('dlg-heslo').showModal(); });
   $('f-heslo').addEventListener('submit', function (e) {
@@ -374,7 +384,7 @@
 
   function otvorPost(x, datum) {
     if (!s.klienti.length) { toast('Najprv pridajte klienta v časti Klienti a kampane.'); location.hash = 'klienti'; return; }
-    s.post = x || null; s.dlg = (s.dlg || 0) + 1; s.kpin = null; s.kcit = '';
+    s.post = x || null; s.dlg = (s.dlg || 0) + 1; s.kpin = null; s.kcit = ''; s.nahladIdx = 0; s.nahladCely = false; s.nahladFoto = false;
     var kid = x ? x.klient : ($('f-klient').value || (s.klienti.length === 1 ? s.klienti[0].id : ''));
     var k = klient(kid);
     fp.reset();
@@ -677,19 +687,25 @@
   }
   function inicialy(t) { return esc(String(t).split(/\s+/).map(function (w) { return w[0] || ''; }).join('').slice(0, 2).toUpperCase()); }
   function medium(f) { return jeVideo(f) ? '<video src="' + esc(f) + '" muted playsinline loop autoplay></video>' : '<img src="' + esc(f) + '" alt="">'; }
-  function skrat(t, n, viac) { t = t || ''; return t.length > n ? esc(t.slice(0, n).replace(/\s+\S*$/, '')) + '… <span class="n-viac">' + viac + '</span>' : esc(t); }
+  function skrat(t, n, viac) { t = t || ''; return t.length > n && !s.nahladCely ? esc(t.slice(0, n).replace(/\s+\S*$/, '')) + '… <button type="button" class="n-viac">' + viac + '</button>' : esc(t); }
+  function idx(m) { var i = Math.max(0, Math.min(s.nahladIdx || 0, m.length - 1)); s.nahladIdx = i; return i; }
+  function sipky(i, n) {
+    return n > 1 ? (i > 0 ? '<button type="button" class="n-sip vl" data-nsip="-1" aria-label="Predchádzajúci vizuál">‹</button>' : '') +
+      (i < n - 1 ? '<button type="button" class="n-sip vp" data-nsip="1" aria-label="Ďalší vizuál">›</button>' : '') : '';
+  }
   function nahladIg(typ, text, m) {
     var meno = ucet('ig');
     if (typ === 'story' || typ === 'reels') {
-      return '<div class="n-vert">' + (m[0] ? medium(m[0]) : '<div class="n-prazdne">Bez vizuálu</div>') +
-        (typ === 'story' ? '<div class="n-bar">' + (m.length > 1 ? m.map(function () { return '<i></i>'; }).join('') : '<i></i>') + '</div>' : '') +
+      var vi = typ === 'story' ? idx(m) : 0;
+      return '<div class="n-vert">' + (m[vi] ? medium(m[vi]) : '<div class="n-prazdne">Bez vizuálu</div>') +
+        (typ === 'story' ? '<div class="n-bar">' + (m.length > 1 ? m.map(function (f, j) { return '<i' + (j <= vi ? ' class="on"' : '') + '></i>'; }).join('') : '<i class="on"></i>') + '</div>' + sipky(vi, m.length) : '') +
         '<div class="n-vert-hd"><span class="n-av">' + inicialy(meno) + '</span><b>' + esc(meno) + '</b></div>' +
         (typ === 'reels' ? '<div class="n-vert-ft"><b>' + esc(meno) + '</b>' + skrat(text, 90, 'viac') + '</div>' : '') + '</div>';
     }
     return '<div class="n"><div class="n-hd"><span class="n-av">' + inicialy(meno) + '</span><b>' + esc(meno) + '</b></div>' +
-      (typ === 'text' ? '' : '<div class="n-med">' + (m[0] ? medium(m[0]) : '<div class="n-prazdne">Bez vizuálu</div>') +
-        (m.length > 1 ? '<span class="n-cnt">1/' + m.length + '</span>' : '') + '</div>' +
-        (m.length > 1 ? '<div class="n-dots">' + m.slice(0, 10).map(function () { return '<i></i>'; }).join('') + '</div>' : '')) +
+      (typ === 'text' ? '' : (function () { var i = idx(m); return '<div class="n-med">' + (m[i] ? medium(m[i]) : '<div class="n-prazdne">Bez vizuálu</div>') +
+        (m.length > 1 ? '<span class="n-cnt">' + (i + 1) + '/' + m.length + '</span>' : '') + sipky(i, m.length) + '</div>' +
+        (m.length > 1 ? '<div class="n-dots">' + m.slice(0, 10).map(function (f, j) { return '<i' + (j === i ? ' class="on"' : '') + '></i>'; }).join('') + '</div>' : ''); })()) +
       '<div class="n-akc">' + IKONY.srdce + IKONY.bublina + IKONY.lietadlo + '<span class="n-save">' + IKONY.zalozka + '</span></div>' +
       '<div class="n-txt"><b>' + esc(meno) + '</b> ' + skrat(text, 125, 'viac') + '</div></div>';
   }
@@ -697,8 +713,9 @@
     var meno = ucet(siet), li = siet === 'linkedin';
     var obr = '';
     if (m.length === 1) obr = '<div class="n-med ' + (jeVideo(m[0]) && typ !== 'reels' ? 'r169' : typ === 'reels' || typ === 'story' ? 'r916' : '') + '">' + medium(m[0]) + '</div>';
+    else if (m.length > 1 && s.nahladFoto) { var fi = idx(m); obr = '<div class="n-med n-foto">' + medium(m[fi]) + '<span class="n-cnt">' + (fi + 1) + '/' + m.length + '</span>' + sipky(fi, m.length) + '<button type="button" class="n-zavri" aria-label="Späť na mriežku">×</button></div>'; }
     else if (m.length > 1) obr = '<div class="n-grid">' + m.slice(0, 4).map(function (f, i) {
-      return '<div>' + medium(f) + (i === 3 && m.length > 4 ? '<span class="n-plus">+' + (m.length - 4) + '</span>' : '') + '</div>';
+      return '<div data-nfoto="' + i + '">' + medium(f) + (i === 3 && m.length > 4 ? '<span class="n-plus">+' + (m.length - 4) + '</span>' : '') + '</div>';
     }).join('') + '</div>';
     return '<div class="n"><div class="n-hd' + (li ? ' n-li-hd' : '') + '"><span class="n-av">' + inicialy(meno) + '</span><span><b>' + esc(meno) + '</b><small>' + (li ? 'Sledovatelia · Teraz' : 'Teraz · Verejné') + '</small></span></div>' +
       '<div class="n-fb-txt">' + skrat(text, li ? 210 : 480, li ? '…viac' : 'Zobraziť viac') + '</div>' + (typ === 'text' ? '' : obr) +
@@ -722,7 +739,22 @@
       : nahladFb(typ, n === 'fb' && textFb().trim() ? textFb() : text, m, n);
   }
   $('nahlad-tabs').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-siet]'); if (!b) return; s.nahladSiet = b.dataset.siet; kresliNahlad();
+    var b = e.target.closest('[data-siet]'); if (!b) return; s.nahladSiet = b.dataset.siet; s.nahladIdx = 0; s.nahladFoto = false; kresliNahlad();
+  });
+  $('nahlad').addEventListener('click', function (e) {
+    var t = e.target.closest('[data-nsip], .n-viac, [data-nfoto], .n-zavri'); if (!t) return;
+    if (t.dataset.nsip) s.nahladIdx = (s.nahladIdx || 0) + Number(t.dataset.nsip);
+    else if (t.classList.contains('n-viac')) s.nahladCely = true;
+    else if (t.dataset.nfoto) { s.nahladFoto = true; s.nahladIdx = Number(t.dataset.nfoto); }
+    else { s.nahladFoto = false; }
+    kresliNahlad();
+  });
+  // potiahnutie prstom v náhľade karuselu
+  var tx0 = null;
+  $('nahlad').addEventListener('pointerdown', function (e) { if (e.target.closest('.n-med, .n-vert')) tx0 = e.clientX; });
+  $('nahlad').addEventListener('pointerup', function (e) {
+    if (tx0 === null) return; var d = e.clientX - tx0; tx0 = null;
+    if (Math.abs(d) > 40) { s.nahladIdx = (s.nahladIdx || 0) + (d < 0 ? 1 : -1); kresliNahlad(); }
   });
 
   // ---------- tím (správa účtov heslom tímu) ----------

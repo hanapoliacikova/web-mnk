@@ -160,6 +160,9 @@
     fn(); kresli();
     t = document.querySelector('[data-id="' + id + '"] textarea'); if (t) { t.value = v; t.focus(); }
   }
+  $('pdf').addEventListener('click', function () {
+    window.open('/plan/pdf/?kod=' + encodeURIComponent(kod) + '&m=' + s.mesiac + (s.kampan ? '&kampan=' + encodeURIComponent(s.kampan) : '') + '&tlac=1', '_blank');
+  });
   $('posty').addEventListener('mouseup', function (e) {
     var tx = e.target.closest('.kp-text'); if (!tx) return;
     var sel = String(window.getSelection() || '').trim(); if (!sel) return;
