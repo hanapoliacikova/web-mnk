@@ -65,6 +65,7 @@
     return api('GET').then(function (j) {
       if (mes !== s.mesiac) return;
       s.klient = j.klient; s.posty = j.posty; sprava('');
+      $('kontakty-zoznam').innerHTML = (j.klient.kontakty || []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
       $('titul').textContent = 'Plán postov · ' + j.klient.nazov;
       document.title = 'Plán postov ' + j.klient.nazov + ' | Marketing na kľúč';
       kresli();
