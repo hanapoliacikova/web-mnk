@@ -115,7 +115,7 @@ for sk_f, cz_f, sk_url, cz_url in PAGES:
 
     cz = translate_html(sk)
     cz = cz.replace('<html lang="sk">', '<html lang="cs">')
-    cz = cz.replace('Vedú ľudia. Zrýchľuje AI. &nbsp;·&nbsp; 10 rokov', 'Vedou lidé. Zrychluje AI. &nbsp;·&nbsp; 10 let')
+    cz = cz.replace('Hybridná práca s AI &nbsp;·&nbsp; 10 rokov', 'Hybridní práce s AI &nbsp;·&nbsp; 10 let')
     for a, b in LINKS.items():
         cz = cz.replace('href="%s' % a, 'href="%s' % b)
     cz = cz.replace(SK + '/assets/', CZ + '/assets/')
