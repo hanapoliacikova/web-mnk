@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/schvalovanie/app.css?v=2">
   <link rel="stylesheet" href="/interne/kreativy/kreativy.css?v=2">
   <link rel="stylesheet" href="/interne/plan/plan.css?v=9">
-  <script src="/interne/plan/plan.js?v=10" defer></script>
+  <script src="/interne/plan/plan.js?v=11" defer></script>
 </head>
 <body>
 <header class="wrap s-head">
@@ -193,6 +193,13 @@
       <a class="btn" id="odkaz-otvorit" target="_blank" rel="noopener">Otvoriť</a>
       <button class="btn" type="button" id="odkaz-kopirovat">Kopírovať odkaz</button>
       <button class="btn" type="button" data-zavriet>Zavrieť</button></div>
+  </form>
+</dialog>
+<dialog class="p-dlg p-dlg-maly" id="dlg-info">
+  <form method="dialog">
+    <h2 class="bb" id="info-titul">Test e-mailu</h2>
+    <p id="info-text" style="margin:0;white-space:pre-wrap"></p>
+    <div class="p-dlg-btns"><span class="p-grow"></span><button class="btn primary" type="submit">OK</button></div>
   </form>
 </dialog>
 <div class="toast" id="toast" hidden></div>

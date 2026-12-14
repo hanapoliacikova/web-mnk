@@ -74,9 +74,11 @@
     window.open('/plan/pdf/?klient=' + encodeURIComponent(kid) + '&m=' + s.mesiac + ($('f-kampan').value ? '&kampan=' + encodeURIComponent($('f-kampan').value) : '') + '&tlac=1', '_blank');
   });
   $('test-mail').addEventListener('click', function () {
-    toast('Posielam testovací e-mail…');
-    api('POST', '/api/plan/test-mail', {}).then(function (j) { sprava('Testovací e-mail odišiel na ' + j.komu + ' (odosielateľ ' + j.od + '). Ak nepríde do pár minút, pozrite spam.'); })
-      .catch(function (err) { sprava('E-mail neodišiel. ' + err.message, true); });
+    var info = function (titul, t) { $('info-titul').textContent = titul; $('info-text').textContent = t; $('dlg-info').showModal(); };
+    var b = $('test-mail'); b.disabled = true; toast('Posielam testovací e-mail…');
+    api('POST', '/api/plan/test-mail', {}).then(function (j) { info('E-mail odišiel', 'Testovací e-mail odišiel na ' + j.komu + ' (odosielateľ ' + j.od + ').\n\nAk nepríde do pár minút, pozrite spam a v Resend časť Emails.'); })
+      .catch(function (err) { info('E-mail neodišiel', err.message); })
+      .then(function () { b.disabled = false; });
   });
   $('odhlasit').addEventListener('click', function () { api('POST', '/api/plan/odhlasit').catch(function () {}).then(function () { odhlas(''); }); });
   $('zmena-hesla').addEventListener('click', function () { $('f-heslo').reset(); $('dlg-heslo').showModal(); });
