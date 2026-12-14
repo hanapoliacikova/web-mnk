@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/schvalovanie/app.css?v=2">
   <link rel="stylesheet" href="/interne/kreativy/kreativy.css?v=2">
-  <link rel="stylesheet" href="/interne/plan/plan.css?v=7">
-  <script src="/interne/plan/plan.js?v=8" defer></script>
+  <link rel="stylesheet" href="/interne/plan/plan.css?v=8">
+  <script src="/interne/plan/plan.js?v=9" defer></script>
 </head>
 <body>
 <header class="wrap s-head">
@@ -97,7 +97,7 @@
 </main>
 
 <dialog class="p-dlg p-dlg-post" id="dlg-post">
-  <form method="dialog" id="f-post">
+  <form method="dialog" id="f-post" novalidate>
     <div class="p-dlg-head">
       <h2 class="bb" id="post-titul">Nový post</h2>
       <span class="p-stav" id="post-stav">Koncept</span>
@@ -115,6 +115,7 @@
           <option value="koncept">Koncept</option><option value="interna">Interná kontrola</option><option value="klient">U klienta (na schválenie)</option>
           <option value="uprava">Na úpravu</option><option value="schvalene">Schválené</option><option value="zverejnene">Zverejnené</option></select></label>
         <fieldset class="e-f p-siete"><legend class="lbl">Siete</legend><div id="post-siete"></div></fieldset>
+        <div class="e-wide p-kontrola" id="post-kontrola" hidden role="status" aria-live="polite"></div>
         <div class="e-f e-wide"><span class="lbl">Vizuály (viac obrázkov = karusel)</span>
           <div class="p-media" id="post-media"></div>
           <label class="btn p-nahrat">+ Pridať obrázky alebo video<input type="file" id="post-subory" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm" multiple hidden></label>

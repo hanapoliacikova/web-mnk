@@ -384,7 +384,7 @@
 
   function otvorPost(x, datum) {
     if (!s.klienti.length) { toast('Najprv pridajte klienta v časti Klienti a kampane.'); location.hash = 'klienti'; return; }
-    s.post = x || null; s.dlg = (s.dlg || 0) + 1; s.kpin = null; s.kcit = ''; s.nahladIdx = 0; s.nahladCely = false; s.nahladFoto = false;
+    s.post = x || null; s.dlg = (s.dlg || 0) + 1; s.kpin = null; s.kcit = ''; s.skusil = false; s.nahladIdx = 0; s.nahladCely = false; s.nahladFoto = false;
     var kid = x ? x.klient : ($('f-klient').value || (s.klienti.length === 1 ? s.klienti[0].id : ''));
     var k = klient(kid);
     fp.reset();
@@ -407,12 +407,59 @@
     $('post-info').textContent = x ? 'Pripravil(a) ' + x.autor + ', naposledy upravil(a) ' + x.upravil + ' ' + kedy(x.upravene) + '.' : '';
     $('post-zmazat').hidden = !x;
     s.media = x && x.media ? x.media.slice() : []; s.nahrava = 0; kresliMedia();
-    znaky(); fbBlok(); kresliNahlad();
+    znaky(); fbBlok(); kresliNahlad(); ukazKontrolu();
     $('dlg-post').showModal();
     (x ? fp.text : (kid ? fp.text : fp.klient)).focus();
   }
   $('post-zrusit').addEventListener('click', function () { $('dlg-post').close(); });
   $('dlg-post').addEventListener('close', function () { s.post = null; s.dlg = (s.dlg || 0) + 1; s.nahrava = 0; $('nahlad').innerHTML = ''; });
+  // ---------- kontrola vyplnenia ----------
+  function kontrolaPostu() {
+    var chyby = [], pozor = [], siete = vybraneSiete(), typ = fp.typ.value, m = s.media, text = fp.text.value;
+    var videa = m.filter(jeVideo).length, fotky = m.length - videa, ig = siete.indexOf('ig') >= 0, fb = siete.indexOf('fb') >= 0;
+    if (!fp.klient.value) chyby.push(['klient', 'Vyberte klienta.']);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fp.datum.value)) chyby.push(['datum', 'Zadajte dátum zverejnenia.']);
+    if (!siete.length) chyby.push(['siete', 'Zaškrtnite aspoň jednu sieť.']);
+    if (typ === 'text' && !text.trim()) chyby.push(['text', 'Post typu Len text potrebuje text.']);
+    if (!$('fb-blok').hidden && $('fb-iny').checked && !fp.text_fb.value.trim()) chyby.push(['text_fb', 'Doplňte text pre Facebook, alebo zrušte zaškrtnutie „Iný text pre Facebook“.']);
+    if (s.nahrava) chyby.push(['media', 'Počkajte, kým sa nahrajú všetky vizuály.']);
+    if (fp.cas.value && !/^\d{2}:\d{2}$/.test(fp.cas.value)) chyby.push(['cas', 'Čas zadajte vo formáte hh:mm.']);
+    // upozornenia: post sa dá uložiť, ale nezverejní sa alebo nebude vyzerať dobre
+    if (typ !== 'text' && !m.length) pozor.push('Chýba vizuál.' + (ig ? ' Bez neho sa post na Instagram nezverejní.' : ''));
+    if (typ === 'text' && ig) pozor.push('Instagram nedovoľuje post bez vizuálu. Zmeňte typ alebo odškrtnite Instagram.');
+    if (typ === 'karusel' && m.length === 1) pozor.push('Karusel potrebuje aspoň 2 vizuály. S jedným vizuálom zvoľte typ Post.');
+    if (typ !== 'karusel' && typ !== 'story' && m.length > 1) pozor.push('Máte ' + m.length + ' vizuály, zvoľte typ Karusel.');
+    if ((typ === 'reels' || typ === 'video') && m.length && !videa) pozor.push('Typ ' + (typ === 'reels' ? 'Reels' : 'Video') + ' potrebuje video, nahrané sú len obrázky.');
+    if (typ === 'post' && m.length === 1 && videa) pozor.push('Nahrané je video, zvoľte typ Reels alebo Video.');
+    if (ig && m.length > 10) pozor.push('Instagram karusel má najviac 10 vizuálov, teraz ich je ' + m.length + '.');
+    if (ig && text.length > 2200) pozor.push('Text pre Instagram má ' + text.length + ' znakov, Instagram dovolí najviac 2 200.');
+    var hash = (text.match(/(^|\s)#[\p{L}\p{N}_]+/gu) || []).length;
+    if (ig && hash > 30) pozor.push('Text má ' + hash + ' hashtagov, Instagram dovolí najviac 30.');
+    if (typ === 'story' && m.length > 1) pozor.push('Story sa zverejňuje s jedným vizuálom. Pre viac vizuálov pridajte viac Story postov.');
+    if (typ === 'story' && fb) pozor.push('Facebook Story sa automaticky nezverejní, treba ju dať ručne.');
+    if (fb && videa && fotky) pozor.push('Facebook nespojí video a fotky do jedného postu.');
+    if ((ig || fb) && !fp.cas.value) pozor.push('Bez času sa post nedá naplánovať na automatické zverejnenie.');
+    if (fp.datum.value && fp.datum.value < dnes() && (!s.post || s.post.stav !== 'zverejnene')) pozor.push('Dátum je v minulosti.');
+    return { chyby: chyby, pozor: pozor };
+  }
+  function ukazKontrolu() {
+    var k = kontrolaPostu();
+    Array.prototype.forEach.call(fp.querySelectorAll('.p-err'), function (el) { el.remove(); });
+    Array.prototype.forEach.call(fp.querySelectorAll('.zle'), function (el) { el.classList.remove('zle'); el.removeAttribute('aria-invalid'); });
+    if (s.skusil) k.chyby.forEach(function (c) {
+      var pole = c[0] === 'siete' ? $('post-siete') : c[0] === 'media' ? $('post-media') : fp[c[0]];
+      if (!pole) return;
+      var obal = pole.closest('.e-f') || pole.parentNode;
+      if (pole.tagName === 'INPUT' || pole.tagName === 'SELECT' || pole.tagName === 'TEXTAREA') { pole.classList.add('zle'); pole.setAttribute('aria-invalid', 'true'); }
+      obal.insertAdjacentHTML('beforeend', '<span class="p-err">' + esc(c[1]) + '</span>');
+    });
+    $('post-kontrola').hidden = !k.pozor.length;
+    $('post-kontrola').innerHTML = k.pozor.length ? '<b>Skontrolujte</b><ul>' + k.pozor.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '';
+    return k;
+  }
+  fp.addEventListener('input', function () { ukazKontrolu(); });
+  fp.addEventListener('change', function () { ukazKontrolu(); });
+
   fp.addEventListener('submit', function (e) {
     e.preventDefault();
     var x = s.post;
@@ -422,9 +469,13 @@
       nazov: fp.nazov.value, text: fp.text.value, text_fb: textFb(), poznamka: fp.poznamka.value,
     };
     if (!x) data.stav = fp.stav.value;
-    if (!data.klient) { toast('Vyberte klienta.'); return; }
-    if (!data.kanaly.length) { toast('Vyberte aspoň jednu sieť.'); return; }
-    if (s.nahrava) { toast('Počkajte, kým sa nahrajú všetky vizuály.'); return; }
+    s.skusil = true;
+    var kon = ukazKontrolu();
+    if (kon.chyby.length) {
+      toast(kon.chyby.length === 1 ? kon.chyby[0][1] : 'Opravte ' + kon.chyby.length + ' označené polia.');
+      var prve = fp.querySelector('.zle') || fp.querySelector('.p-err'); if (prve) { prve.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (prve.focus) prve.focus(); }
+      return;
+    }
     data.media = s.media.slice();
     var req = x
       ? api('PUT', '/api/plan/posty?klient=' + encodeURIComponent(x.klient) + '&id=' + encodeURIComponent(x.id), Object.assign(data, { upravene: x.upravene }))
@@ -727,6 +778,7 @@
       '<div class="n-vert-ft"><b>@' + esc(meno.replace(/\s+/g, '').toLowerCase()) + '</b>' + skrat(text, 100, 'viac') + '</div></div>';
   }
   function kresliNahlad() {
+    if ($('dlg-post').open) setTimeout(ukazKontrolu, 0);
     var siete = vybraneSiete();
     if (siete.indexOf(s.nahladSiet) < 0) s.nahladSiet = siete[0] || '';
     $('nahlad-tabs').innerHTML = siete.map(function (n) {
