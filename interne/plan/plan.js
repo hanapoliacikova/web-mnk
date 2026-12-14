@@ -159,6 +159,11 @@
       '<label><input type="checkbox" data-f="archiv"' + (c.archiv ? ' checked' : '') + '> skončená</label>' +
       '<button class="p-x" type="button" data-zmaz aria-label="Odstrániť">×</button></div>';
   }
+  function riadokKontakt(o) {
+    return '<div class="p-riadok" data-id="' + esc(o.id || '') + '"><input type="text" data-f="meno" maxlength="80" placeholder="Meno, napr. Jana Nováková" value="' + esc(o.meno || '') + '">' +
+      '<input type="email" data-f="email" maxlength="120" placeholder="e-mail" value="' + esc(o.email || '') + '">' +
+      '<button class="p-x" type="button" data-zmaz aria-label="Odstrániť">×</button></div>';
+  }
   function kresliKlientov(otvorit) {
     var el = $('klienti');
     if (!s.klienti.length) { el.innerHTML = '<div class="s-empty"><h2 class="bb">Zatiaľ žiadni klienti</h2>Pridajte prvého hore.</div>'; return; }
@@ -168,7 +173,9 @@
         '<div class="p-cols"><div><h4>Účty na sieťach</h4><div data-zoznam="kanaly">' + k.kanaly.map(riadokKanal).join('') + '</div>' +
         '<button class="btn link" type="button" data-pridaj="kanaly">+ Pridať účet</button></div>' +
         '<div><h4>Kampane (napr. filmy)</h4><div data-zoznam="kampane">' + k.kampane.map(riadokKampan).join('') + '</div>' +
-        '<button class="btn link" type="button" data-pridaj="kampane">+ Pridať kampaň</button></div></div>' +
+        '<button class="btn link" type="button" data-pridaj="kampane">+ Pridať kampaň</button></div>' +
+        '<div><h4>Kontaktné osoby klienta</h4><p class="e-hint" style="margin:0 0 6px">Dostanú e-mail s plánom na schválenie.</p><div data-zoznam="kontakty">' + (k.kontakty || []).map(riadokKontakt).join('') + '</div>' +
+        '<button class="btn link" type="button" data-pridaj="kontakty">+ Pridať osobu</button></div></div>' +
         '<div class="p-odkaz">' + (k.kod
           ? '<span class="lbl">Odkaz pre klienta</span><code>' + esc(odkaz(k)) + '</code><button class="btn" type="button" data-kopiruj>Kopírovať</button>' +
             '<button class="btn link" type="button" data-novy-odkaz>Vytvoriť nový odkaz</button>'
@@ -184,7 +191,7 @@
     if (t.matches('[data-zmaz]')) t.closest('.p-riadok').remove();
     if (t.matches('[data-pridaj]')) {
       var z = f.querySelector('[data-zoznam="' + t.dataset.pridaj + '"]');
-      z.insertAdjacentHTML('beforeend', t.dataset.pridaj === 'kanaly' ? riadokKanal({ siet: 'ig', nazov: '' }) : riadokKampan({ nazov: '', farba: '#2B988F' }));
+      z.insertAdjacentHTML('beforeend', t.dataset.pridaj === 'kanaly' ? riadokKanal({ siet: 'ig', nazov: '' }) : t.dataset.pridaj === 'kontakty' ? riadokKontakt({}) : riadokKampan({ nazov: '', farba: '#2B988F' }));
       z.lastElementChild.querySelector('input[type="text"]').focus();
     }
     if (t.matches('[data-kopiruj]')) kopiruj(odkaz(klient(f.dataset.id)));
@@ -222,7 +229,15 @@
       if (c.meta_id === undefined) { var st = k.kanaly.filter(function (x) { return x.id === c.id && x.siet === c.siet; })[0]; if (st && st.meta_id) c.meta_id = st.meta_id; }
       return c;
     });
-    var data = { nazov: f.nazov.value, farba: k.farba, kanaly: kanaly, kampane: citaj('kampane'), upravene: k.upravene };
+    var kontakty = citaj('kontakty').filter(function (o) { return o.meno.trim() || o.email.trim(); });
+    var zly = kontakty.filter(function (o) { return !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(o.email.trim()); })[0];
+    f.querySelectorAll('[data-zoznam="kontakty"] .zle').forEach(function (i) { i.classList.remove('zle'); });
+    if (zly) {
+      var riadky = f.querySelectorAll('[data-zoznam="kontakty"] .p-riadok');
+      Array.prototype.forEach.call(riadky, function (r) { var em = r.querySelector('[data-f="email"]'); if (em.value.trim() === zly.email && r.querySelector('[data-f="meno"]').value === zly.meno) { em.classList.add('zle'); em.focus(); } });
+      toast(zly.email.trim() ? 'E-mail ' + zly.email.trim() + ' nie je v správnom tvare.' : 'Doplňte e-mail pre ' + zly.meno + '.'); return;
+    }
+    var data = { nazov: f.nazov.value, farba: k.farba, kanaly: kanaly, kampane: citaj('kampane'), kontakty: kontakty, upravene: k.upravene };
     api('PUT', '/api/plan/klienti?id=' + encodeURIComponent(k.id), data).then(function (j) {
       s.klienti = s.klienti.map(function (x) { return x.id === k.id ? j.klient : x; });
       filtre(); kresliKlientov(); toast('Uložené.');
@@ -613,8 +628,15 @@
       s.klienti = s.klienti.map(function (x) { return x.id === k.id ? j.klient : x; }); return j.klient;
     });
   }
-  function ukazOdkaz(url, info) {
+  function ukazOdkaz(url, info, k, mesiac, kampanId) {
     $('odkaz-info').textContent = info; $('odkaz-url').value = url; $('odkaz-otvorit').href = url;
+    var ko = k ? (k.kontakty || []).filter(function (o) { return o.email; }) : [];
+    s.odkazPre = k ? { klient: k.id, mesiac: mesiac || '', kampan: kampanId || '' } : null;
+    $('odkaz-mail').hidden = !k;
+    $('odkaz-komu').innerHTML = ko.length ? ko.map(function (o) {
+      return '<label><input type="checkbox" value="' + esc(o.id) + '" checked> ' + esc(o.meno || o.email) + (o.meno ? ' <small>' + esc(o.email) + '</small>' : '') + '</label>';
+    }).join('') : '<p class="e-hint" style="margin:0">Klient nemá kontaktné osoby. Pridajte ich v časti <a href="#klienti">Klienti a kampane</a>.</p>';
+    $('odkaz-poslat').hidden = !ko.length; $('odkaz-sprava').parentNode.hidden = !ko.length; $('odkaz-sprava').value = '';
     $('dlg-odkaz').showModal(); $('odkaz-url').select();
   }
   function kopiruj(t) {
@@ -622,6 +644,17 @@
       .catch(function () { toast('Označte odkaz a skopírujte ho ručne.'); });
   }
   $('odkaz-kopirovat').addEventListener('click', function () { kopiruj($('odkaz-url').value); });
+  $('odkaz-komu').addEventListener('click', function (e) { if (e.target.closest('a')) $('dlg-odkaz').close(); });
+  $('odkaz-poslat').addEventListener('click', function () {
+    var komu = Array.prototype.map.call($('odkaz-komu').querySelectorAll('input:checked'), function (i) { return i.value; });
+    if (!komu.length) { toast('Vyberte, komu poslať e-mail.'); return; }
+    var b = $('odkaz-poslat'); b.disabled = true;
+    api('POST', '/api/plan/poslat-mail', Object.assign({ komu: komu, sprava: $('odkaz-sprava').value }, s.odkazPre)).then(function (j) {
+      var ok = j.vysledok.filter(function (v) { return v.ok; }), zle = j.vysledok.filter(function (v) { return !v.ok; });
+      if (!zle.length) { $('dlg-odkaz').close(); toast('E-mail odišiel: ' + ok.map(function (v) { return v.email; }).join(', ') + '.'); }
+      else toast('Neodišlo na ' + zle.map(function (v) { return v.email; }).join(', ') + '. ' + zle[0].chyba);
+    }).catch(function (err) { toast(err.message); }).then(function () { b.disabled = false; });
+  });
   $('poslat').addEventListener('click', function () {
     var k = klient($('f-klient').value);
     if (!k) { toast('Najprv vo filtri vyberte klienta.'); $('f-klient').focus(); return; }
@@ -636,7 +669,7 @@
     krok.then(function (n) {
       return zabezpecKod(k).then(function (k2) {
         ukazOdkaz(odkaz(k2, s.mesiac, fc), (n ? 'Poslané na schválenie: ' + postov(n) + '. ' : 'Nie sú tu žiadne nové koncepty, posielam odkaz na plán. ') +
-          'Pošlite klientovi tento odkaz, otvorí sa na ' + popis + '.');
+          'Pošlite klientovi e-mail alebo tento odkaz, otvorí sa na ' + popis + '.', k2, s.mesiac, fc);
         kalendar();
       });
     }).catch(function (err) { toast(err.message); });

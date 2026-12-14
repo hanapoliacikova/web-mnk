@@ -129,9 +129,13 @@ function vycistiKlienta(b, pred) {
       farba: FARBA.test(k.farba || '') ? k.farba : '#2B988F',
       archiv: Boolean(k.archiv),
     }));
+  const kontakty = (Array.isArray(b.kontakty) ? b.kontakty : []).slice(0, 10)
+    .filter((k) => k && (txt(k.meno, 80) || txt(k.email, 120)))
+    .map((k) => ({ id: ID.test(k.id || '') ? k.id : nove('o'), meno: txt(k.meno, 80), email: txt(k.email, 120).toLowerCase() }));
   return {
     id: pred.id,
     nazov: txt(b.nazov, 120) || pred.nazov,
+    kontakty,
     farba: FARBA.test(b.farba || '') ? b.farba : (pred.farba || '#226D6E'),
     kanaly,
     kampane,
@@ -390,7 +394,7 @@ export async function handle(req, store) {
         const posty = (await postyMesiaca(store, kid, mesiac)).filter((p) => VIDI_KLIENT.includes(p.stav)).map(preKlienta);
         posty.sort((a, b) => (a.datum + (a.cas || '99')).localeCompare(b.datum + (b.cas || '99')));
         return json({
-          klient: { nazov: klient.nazov, kanaly: klient.kanaly, kampane: klient.kampane.map(({ id, nazov, farba }) => ({ id, nazov, farba })) },
+          klient: { nazov: klient.nazov, kontakty: (klient.kontakty || []).map((o) => o.meno).filter(Boolean), kanaly: klient.kanaly, kampane: klient.kampane.map(({ id, nazov, farba }) => ({ id, nazov, farba })) },
           posty,
         });
       }
@@ -556,6 +560,35 @@ export async function handle(req, store) {
       return json({ ok: true, posty });
     }
 
+    if (cast === 'poslat-mail' && m === 'POST') {
+      const b = await telo(req, 5000);
+      const k = ID.test(b.klient || '') && (await store.get(`klienti/${b.klient}`, { type: 'json' }));
+      if (!k) return json({ chyba: 'Neznámy klient.' }, 404);
+      if (!k.kod) return json({ chyba: 'Klient ešte nemá odkaz.' }, 400);
+      const mesiac = MESIAC.test(b.mesiac || '') ? b.mesiac : '';
+      const kampan = (k.kampane || []).find((c) => c.id === b.kampan);
+      const komu = (k.kontakty || []).filter((o) => Array.isArray(b.komu) && b.komu.includes(o.id) && EMAIL.test(o.email));
+      if (!komu.length) return json({ chyba: 'Vyberte aspoň jeden kontakt s e-mailom.' }, 400);
+      const zaklad = (process.env.URL || 'https://marketingnakluc.sk').replace(/\/+$/, '');
+      const link = `${zaklad}/plan/${k.kod}/${mesiac ? '?m=' + mesiac + (kampan ? '&kampan=' + encodeURIComponent(kampan.id) : '') : ''}`;
+      const MES = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
+      const obdobie = mesiac ? MES[Number(mesiac.slice(5)) - 1] + ' ' + mesiac.slice(0, 4) : '';
+      const co = [kampan && kampan.nazov, obdobie].filter(Boolean).join(', ');
+      const sprava = txt(b.sprava, 2000);
+      const vysledok = [];
+      for (const o of komu) {
+        const r = await posliMail({
+          komu: o.email,
+          predmet: `Plán postov na schválenie${co ? ': ' + co : ''}`,
+          riadky: ['Dobrý deň,', `pripravili sme pre vás plán postov${co ? ' (' + co + ')' : ''}. Pri každom poste môžete kliknúť na Schváliť, napísať komentár alebo požiadať o úpravu. Celý plán schválite naraz tlačidlom Schváliť celý plán.`,
+            ...(sprava ? [sprava] : []), `${ja.meno}, Marketing na kľúč`],
+          odkaz: link, tlacidlo: 'Otvoriť plán',
+        });
+        vysledok.push({ email: o.email, ok: r.ok, chyba: r.chyba || '' });
+      }
+      return json({ ok: vysledok.every((v) => v.ok), vysledok });
+    }
+
     if (cast === 'test-mail' && m === 'POST') {
       const u = await store.get(`pouzivatelia/${ja.login}`, { type: 'json' });
       if (!u || !u.email) return json({ chyba: 'Najprv si v sekcii Tím doplňte e-mail.' }, 400);
@@ -651,6 +684,8 @@ export async function handle(req, store) {
           return json({ chyba: 'Klienta medzitým upravil niekto iný. Obnovte stránku.', klient: pred }, 409);
         }
         const k = vycistiKlienta(b, pred);
+        const zly = k.kontakty.find((o) => !EMAIL.test(o.email));
+        if (zly) return json({ chyba: `Skontrolujte e-mail pri kontakte ${zly.meno || zly.email || ''}`.trim() + '.' }, 400);
         await store.setJSON(`klienti/${id}`, k);
         return json({ ok: true, klient: k });
       }
