@@ -131,7 +131,7 @@
 .n-cnt { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 99px; }
 .n-dots { display: flex; justify-content: center; gap: 4px; padding-top: 8px; }
 .n-dots i { width: 6px; height: 6px; border-radius: 50%; background: #c8c8c8; }
-.n-dots i:first-child { background: #0095f6; }
+.n-dots i.on { background: #0095f6; }
 .n-akc { display: flex; gap: 14px; padding: 8px 10px 4px; }
 .n-akc svg { width: 22px; height: 22px; fill: none; stroke: #111; stroke-width: 1.8; }
 .n-akc .n-save { margin-left: auto; }
@@ -208,3 +208,26 @@
 .p-kom-chips:not(:empty) { margin-bottom: 6px; }
 .p-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--mata); border-radius: 99px; padding: 3px 4px 3px 10px; font-size: 13px; }
 .p-chip button { border: 0; background: var(--biela); width: 22px; height: 22px; border-radius: 50%; line-height: 1; }
+
+.p-fbiny { display: flex; gap: 8px; align-items: center; justify-content: flex-start; font-size: 14px; cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.e-f .p-fbiny input[type="checkbox"] { width: auto; padding: 0; margin: 0; flex: none; }
+#fb-text-wrap { display: grid; gap: 6px; margin-top: 8px; }
+#fb-text-wrap[hidden] { display: none; }
+#fb-text-wrap .btn.link { justify-self: start; }
+
+/* preklikávanie karuselu v náhľade */
+.n-sip { position: absolute; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(255,255,255,.9); color: #262626; font-size: 20px; line-height: 26px; padding: 0; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.25); z-index: 2; }
+.n-sip.vl { left: 8px; } .n-sip.vp { right: 8px; }
+.n-sip:hover { background: #fff; }
+.n-med, .n-vert { touch-action: pan-y; user-select: none; }
+.n-bar i.on { background: #fff; }
+button.n-viac { border: 0; background: none; padding: 0; font: inherit; color: #737373; cursor: pointer; }
+.n-grid > div { cursor: zoom-in; }
+.n-zavri { position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 18px; line-height: 24px; padding: 0; cursor: pointer; z-index: 2; }
+
+/* kontrola vyplnenia */
+.p-err { display: block; color: var(--uprava, #A9501A); font-size: 13px; font-weight: 600; margin-top: 4px; }
+.zle, .e-f .zle { border-color: var(--uprava, #A9501A) !important; box-shadow: 0 0 0 3px var(--uprava-bg, #FBE9DC); }
+.p-kontrola { background: #FBE9DC; border-left: 4px solid #A9501A; border-radius: 6px; padding: 10px 14px; font-size: 14px; color: #5c2a0d; }
+.p-kontrola ul { margin: 4px 0 0; padding-left: 18px; }
+.p-kontrola li { margin: 2px 0; }

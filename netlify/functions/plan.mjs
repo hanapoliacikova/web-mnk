@@ -268,7 +268,7 @@ export async function spracujRad(store, teraz = Date.now()) {
 function preKlienta(p) {
   return {
     id: p.id, klient: p.klient, kampan: p.kampan, datum: p.datum, cas: p.cas, kanaly: p.kanaly, typ: p.typ,
-    media: p.media, text: p.text, stav: p.stav,
+    media: p.media, text: p.text, text_fb: p.text_fb || '', stav: p.stav,
     komentare: (p.komentare || []).filter((k) => !k.interny).map(({ id, meno, text, cas, strana, miesto, citat }) => ({ id, meno, text, cas, strana, miesto, citat })),
   };
 }
@@ -290,6 +290,7 @@ function vycistiPost(b, klient, pred, kto) {
       .filter((f) => f.startsWith(`/api/plan/subor/${klient.id}/`) && NAZOV.test(f.split('/').pop()))
       .slice(0, MAX_MEDII),
     text: txt(b.text, 5000),
+    text_fb: kanaly.includes('fb') ? txt(b.text_fb, 5000) : '',
     poznamka: txt(b.poznamka, 1000),
     stav: pred ? pred.stav : (STAVY.includes(b.stav) ? b.stav : 'koncept'),
     komentare: pred ? pred.komentare || [] : [],
@@ -553,6 +554,13 @@ export async function handle(req, store) {
         posty.push(n.p);
       }
       return json({ ok: true, posty });
+    }
+
+    if (cast === 'test-mail' && m === 'POST') {
+      const u = await store.get(`pouzivatelia/${ja.login}`, { type: 'json' });
+      if (!u || !u.email) return json({ chyba: 'Najprv si v sekcii Tím doplňte e-mail.' }, 400);
+      const r = await posliMail({ komu: u.email, predmet: 'MNK Plán: testovací e-mail', riadky: ['Ahoj ' + u.meno + ', upozornenia z MNK Plánu fungujú.'], odkaz: `${(process.env.URL || 'https://marketingnakluc.sk').replace(/\/+$/, '')}/interne/plan/`, tlacidlo: 'Otvoriť MNK Plán' });
+      return r.ok ? json({ ok: true, komu: u.email, od: process.env.MAIL_OD || 'MNK Plán <plan@marketingnakluc.sk>' }) : json({ chyba: r.chyba, komu: u.email }, 502);
     }
 
     if (cast === 'meta' && m === 'GET') {
