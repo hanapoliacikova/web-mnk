@@ -14,6 +14,11 @@ export function verejnaAdresa(cesta) {
   return zaklad + cesta;
 }
 const jeVideo = (f) => /\.(mp4|webm|mov)$/i.test(f);
+// Instagram berie len JPG: iný obrázok (PNG, WebP, GIF) mu pošleme cez Netlify Image CDN prevedený na JPG
+export function adresaPreIg(cesta) {
+  if (jeVideo(cesta) || /\.jpe?g$/i.test(cesta)) return verejnaAdresa(cesta);
+  return verejnaAdresa('/.netlify/images?url=' + encodeURIComponent(cesta) + '&fm=jpg&q=90');
+}
 
 export async function graph(metoda, cesta, parametre = {}, token = process.env.META_TOKEN) {
   const url = new URL(GRAPH + cesta);
@@ -77,7 +82,6 @@ export function kontrola(post, siet) {
     if (post.typ === 'text') return 'Instagram nedovoľuje post bez vizuálu.';
     if (!m.length) return 'Chýba vizuál.';
     if (m.length > 10) return 'Instagram karusel má najviac 10 vizuálov.';
-    if (m.some((f) => !jeVideo(f) && !/\.(jpe?g)$/i.test(f))) return 'Instagram cez API berie len obrázky JPG. Nahrajte vizuál ako JPG.';
     if ((post.typ === 'story') && m.length > 1) return 'Story cez API je jeden vizuál.';
     if ((post.text || '').length > 2200) return 'Text je dlhší ako 2 200 znakov.';
   }
@@ -90,7 +94,7 @@ export function kontrola(post, siet) {
 
 // ---------- Instagram ----------
 async function igKrok(post, ucet, s) {
-  const m = post.media.map(verejnaAdresa);
+  const m = post.media.map(adresaPreIg);
   const caption = post.text || '';
   if (s.krok === 'zaciatok') {
     if (post.typ === 'story') {
