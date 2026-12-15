@@ -97,12 +97,10 @@ async function igKrok(post, ucet, s) {
       const f = m[0];
       s.kontajner = (await graph('POST', `/${ucet}/media`, { media_type: 'STORIES', [jeVideo(f) ? 'video_url' : 'image_url']: f })).id;
     } else if (m.length > 1) {
-      s.deti = [];
-      for (const f of m) {
-        s.deti.push((await graph('POST', `/${ucet}/media`, jeVideo(f)
-          ? { media_type: 'VIDEO', video_url: f, is_carousel_item: true }
-          : { image_url: f, is_carousel_item: true })).id);
-      }
+      // všetky vizuály naraz, inak karusel s 6 obrázkami nestihne limit funkcie
+      s.deti = await Promise.all(m.map(async (f) => (await graph('POST', `/${ucet}/media`, jeVideo(f)
+        ? { media_type: 'VIDEO', video_url: f, is_carousel_item: true }
+        : { image_url: f, is_carousel_item: true })).id));
       s.krok = 'deti';
       return igKrok(post, ucet, s);
     } else if (jeVideo(m[0])) {
@@ -145,8 +143,7 @@ async function fbKrok(post, stranka, s) {
     const j = await graph('POST', `/${stranka}/photos`, { url: m[0], message }, token);
     id = j.post_id || j.id;
   } else {
-    const fotky = [];
-    for (const f of m) fotky.push({ media_fbid: (await graph('POST', `/${stranka}/photos`, { url: f, published: false }, token)).id });
+    const fotky = await Promise.all(m.map(async (f) => ({ media_fbid: (await graph('POST', `/${stranka}/photos`, { url: f, published: false }, token)).id })));
     id = (await graph('POST', `/${stranka}/feed`, { message, attached_media: fotky }, token)).id;
   }
   s.id = id;
@@ -157,9 +154,10 @@ async function fbKrok(post, stranka, s) {
 // Jeden krok zverejnenia pre všetky siete postu. Vráti true, ak je post celý hotový (aj s chybami).
 export async function krokZverejnenia(post, klient) {
   const pub = post.publikovanie;
-  for (const siet of Object.keys(pub.siete)) {
+  // Instagram a Facebook súčasne
+  await Promise.all(Object.keys(pub.siete).map(async (siet) => {
     const s = pub.siete[siet];
-    if (s.stav === 'hotovo' || s.stav === 'chyba') continue;
+    if (s.stav === 'hotovo' || s.stav === 'chyba') return;
     const kanal = klient.kanaly.find((k) => k.siet === siet && k.meta_id);
     try {
       if (!kanal) throw new Error(`Klient nemá prepojený ${siet === 'ig' ? 'Instagram' : 'Facebook'} účet.`);
@@ -172,6 +170,6 @@ export async function krokZverejnenia(post, klient) {
       s.stav = 'chyba'; s.chyba = e.message;
     }
     s.cas = new Date().toISOString();
-  }
+  }));
   return Object.values(pub.siete).every((s) => s.stav === 'hotovo' || s.stav === 'chyba');
 }
