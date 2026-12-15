@@ -236,12 +236,12 @@ function zacniPublikovanie(p, teraz) {
   for (const n of siete) pub.siete[n] = { stav: 'caka', krok: 'zaciatok' };
   return pub;
 }
-export async function spracujRad(store, teraz = Date.now()) {
+export async function spracujRad(store, teraz = Date.now(), { len, maxMs = MAX_BEH_MS } = {}) {
   const zaciatok = Date.now();
-  const { blobs } = await store.list({ prefix: 'rad/' });
+  const { blobs } = len ? { blobs: [{ key: len }] } : await store.list({ prefix: 'rad/' });
   const vysledky = [];
   for (const { key } of blobs) {
-    if (Date.now() - zaciatok > MAX_BEH_MS) break;
+    if (Date.now() - zaciatok > maxMs) break;
     const [, kid, id] = key.split('/');
     const cas = await store.get(key);
     if (!cas || Date.parse(cas) > teraz) continue;
@@ -638,7 +638,8 @@ export async function handle(req, store) {
       await store.setJSON(n.kluc, p);
       await ulozRad(store, p);
       if (b.teraz && p.publikovanie) {
-        await spracujRad(store);
+        // len tento post a najviac ~7 s, aby požiadavka nevypršala (Netlify ju utne po 10 s); zvyšok dokončí plan-publikuj
+        await spracujRad(store, Date.now(), { len: `rad/${p.klient}/${p.id}`, maxMs: 7000 });
         const po = await najdiPost(store, p.klient, p.id);
         return json({ ok: true, post: po.p });
       }

@@ -15,7 +15,8 @@
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   var tt;
-  function toast(t) { var el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(tt); tt = setTimeout(function () { el.hidden = true; }, 3200); }
+  // hláška musí byť v otvorenom okne, inak ju okno (dialog) prekryje
+  function toast(t) { var el = $('toast'), d = document.querySelector('dialog[open]'); (d || document.body).appendChild(el); el.textContent = t; el.hidden = false; clearTimeout(tt); tt = setTimeout(function () { el.hidden = true; }, 3200); }
   function sprava(t, chyba) { $('sprava').textContent = t || ''; $('sprava').classList.toggle('chyba', !!chyba); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -654,7 +655,11 @@
       fp.stav.value = x.stav; $('post-stav').textContent = STAVY[x.stav];
       kresliPub(); kresliKomentare(); kresliKalendar();
       toast(akcia === 'zrusit' ? 'Naplánovanie je zrušené.' : akcia === 'teraz' ? (pubStav(x) === 'hotovo' ? 'Zverejnené.' : pubStav(x) === 'chyba' ? 'Zverejnenie zlyhalo, pozrite chybu.' : 'Zverejňuje sa, video môže trvať pár minút.') : 'Naplánované.');
-    }).catch(function (err) { toast(err.message); }).then(function () {
+    }).catch(function (err) {
+      var msg = err.status === 502 || err.status === 504 ? 'Zverejňovanie trvá dlhšie. Beží ďalej na pozadí, o pár minút otvorte post znova.' : err.message;
+      toast(msg);
+      var c = document.createElement('p'); c.className = 'e-hint p-pub-chyba'; c.textContent = msg; $('pub-info').appendChild(c);
+    }).then(function () {
       ['pub-naplanovat', 'pub-teraz', 'pub-zrusit'].forEach(function (id) { $(id).disabled = false; });
     });
   }
