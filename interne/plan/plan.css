@@ -1,4 +1,4 @@
-/* MNK Plán: kalendár postov pre tím (nadväzuje na /schvalovanie/app.css a /interne/kreativy/kreativy.css) */
+/* MNK Plánovač: kalendár postov pre tím (nadväzuje na /schvalovanie/app.css a /interne/kreativy/kreativy.css) */
 .p-card { background: var(--biela); border: 1px solid var(--linka); border-radius: 12px; padding: 18px; }
 .p-card h2 { font-size: 30px; margin: 0 0 12px; }
 .p-login { margin-block: 8px 64px; }
@@ -240,3 +240,23 @@ button.n-viac { border: 0; background: none; padding: 0; font: inherit; color: #
 .p-komu input { width: auto; margin: 0; }
 .p-komu small { color: var(--seda, #5A5A5C); }
 [data-zoznam="kontakty"] .p-riadok input[data-f="email"] { min-width: 0; }
+
+/* výber postov */
+.p-vyber-lista { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; background: var(--mata, #E5EFEF); border-radius: 10px; padding: 10px 14px; margin: 0 0 10px; position: sticky; top: 0; z-index: 4; }
+.p-kal.vyberam .p-post { cursor: pointer; position: relative; padding-right: 24px; }
+.p-kal.vyberam .p-post::before { content: ''; position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; border: 2px solid #8a8a8a; border-radius: 4px; background: #fff; box-sizing: border-box; }
+.p-kal.vyberam .p-post.vybrany { outline: 2px solid var(--petrol, #226D6E); outline-offset: 1px; }
+.p-kal.vyberam .p-post.vybrany::before { background: var(--petrol, #226D6E) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.6 3.6' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") center/10px no-repeat; border-color: var(--petrol, #226D6E); }
+
+/* emoji */
+.p-text-ft { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+.p-text-ft .e-hint { margin: 0; }
+.p-emoji-btn { border: 1px solid var(--linka, #D7D2CB); background: #fff; border-radius: 99px; padding: 3px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.p-emoji-btn:hover { border-color: var(--petrol, #226D6E); }
+.p-emoji { position: absolute; z-index: 20; width: 320px; max-width: calc(100% - 16px); background: #fff; border: 1px solid var(--linka, #D7D2CB); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 8px; }
+.p-emoji-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.p-emoji-tabs button { border: 0; background: #f1efeb; border-radius: 99px; padding: 2px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+.p-emoji-tabs button[aria-pressed="true"] { background: var(--petrol, #226D6E); color: #fff; }
+.p-emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; max-height: 200px; overflow-y: auto; }
+.p-emoji-grid button { border: 0; background: none; font-size: 22px; line-height: 1; padding: 5px 0; border-radius: 6px; cursor: pointer; }
+.p-emoji-grid button:hover { background: #f1efeb; }

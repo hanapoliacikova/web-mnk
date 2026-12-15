@@ -1,4 +1,4 @@
-// MNK Plán: plánovanie postov na sociálne siete (náhrada Kontentina).
+// MNK Plánovač: plánovanie postov na sociálne siete (náhrada Kontentina).
 // Každý člen tímu má vlastné prihlásenie. Účty zakladá správca heslom tímu (TIM_HESLO).
 // Uložené v Netlify Blobs, store "plan":
 //   pouzivatelia/<login>                {login, meno, hash, sol, aktivny, vytvorene}
@@ -258,8 +258,8 @@ export async function spracujRad(store, teraz = Date.now()) {
     const hotovo = siete.every((x) => x.stav === 'hotovo' || x.stav === 'chyba');
     if (hotovo) {
       const ok = siete.filter((x) => x.stav === 'hotovo').length;
-      if (ok && ok === siete.length) zmenStav(p, 'zverejnene', 'MNK Plán');
-      p.historia = zapis(p.historia, 'MNK Plán', ok === siete.length ? 'zverejnené automaticky' : ok ? 'zverejnené len čiastočne, pozri chyby' : 'zverejnenie zlyhalo');
+      if (ok && ok === siete.length) zmenStav(p, 'zverejnene', 'MNK Plánovač');
+      p.historia = zapis(p.historia, 'MNK Plánovač', ok === siete.length ? 'zverejnené automaticky' : ok ? 'zverejnené len čiastočne, pozri chyby' : 'zverejnenie zlyhalo');
     }
     await store.setJSON(n.kluc, p);
     await ulozRad(store, p);
@@ -407,7 +407,8 @@ export async function handle(req, store) {
         const mesiac = txt(b.mesiac, 7);
         if (!MESIAC.test(mesiac)) return json({ chyba: 'Chýba mesiac.' }, 400);
         const kampan = txt(b.kampan, 60);
-        const posty = (await postyMesiaca(store, kid, mesiac)).filter((p) => p.stav === 'klient' && (!kampan || p.kampan === kampan));
+        const ids = Array.isArray(b.ids) ? b.ids.map(String).slice(0, 200) : [];
+        const posty = (await postyMesiaca(store, kid, mesiac)).filter((p) => p.stav === 'klient' && (!kampan || p.kampan === kampan) && (!ids.length || ids.includes(p.id)));
         const poAutoroch = new Map();
         for (const p of posty) {
           zmenStav(p, 'schvalene', kto);
@@ -570,7 +571,8 @@ export async function handle(req, store) {
       const komu = (k.kontakty || []).filter((o) => Array.isArray(b.komu) && b.komu.includes(o.id) && EMAIL.test(o.email));
       if (!komu.length) return json({ chyba: 'Vyberte aspoň jeden kontakt s e-mailom.' }, 400);
       const zaklad = (process.env.URL || 'https://marketingnakluc.sk').replace(/\/+$/, '');
-      const link = `${zaklad}/plan/${k.kod}/${mesiac ? '?m=' + mesiac + (kampan ? '&kampan=' + encodeURIComponent(kampan.id) : '') : ''}`;
+      const vyber = Array.isArray(b.posty) ? b.posty.map(String).filter((x) => /^[a-z0-9-]{3,40}$/.test(x)).slice(0, 100) : [];
+      const link = `${zaklad}/plan/${k.kod}/${mesiac ? '?m=' + mesiac + (kampan ? '&kampan=' + encodeURIComponent(kampan.id) : '') + (vyber.length ? '&posty=' + vyber.join(',') : '') : ''}`;
       const MES = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
       const obdobie = mesiac ? MES[Number(mesiac.slice(5)) - 1] + ' ' + mesiac.slice(0, 4) : '';
       const co = [kampan && kampan.nazov, obdobie].filter(Boolean).join(', ');
@@ -579,10 +581,13 @@ export async function handle(req, store) {
       for (const o of komu) {
         const r = await posliMail({
           komu: o.email,
-          predmet: `Plán postov na schválenie${co ? ': ' + co : ''}`,
-          riadky: ['Dobrý deň,', `pripravili sme pre vás plán postov${co ? ' (' + co + ')' : ''}. Pri každom poste môžete kliknúť na Schváliť, napísať komentár alebo požiadať o úpravu. Celý plán schválite naraz tlačidlom Schváliť celý plán.`,
+          predmet: vyber.length === 1 ? `Post na pripomienky${co ? ': ' + co : ''}` : vyber.length ? `Vybrané posty na schválenie (${vyber.length})${co ? ': ' + co : ''}` : `Plán postov na schválenie${co ? ': ' + co : ''}`,
+          riadky: ['Dobrý deň,', vyber.length === 1
+            ? 'posielame vám post na pripomienky. Môžete ho okomentovať, požiadať o úpravu alebo ho rovno schváliť.'
+            : vyber.length ? `posielame vám ${vyber.length} ${vyber.length < 5 ? 'vybrané posty' : 'vybraných postov'}${co ? ' (' + co + ')' : ''} na schválenie. Pri každom môžete kliknúť na Schváliť, napísať komentár alebo požiadať o úpravu.`
+            : `pripravili sme pre vás plán postov${co ? ' (' + co + ')' : ''}. Pri každom poste môžete kliknúť na Schváliť, napísať komentár alebo požiadať o úpravu. Celý plán schválite naraz tlačidlom Schváliť celý plán.`,
             ...(sprava ? [sprava] : []), `${ja.meno}, Marketing na kľúč`],
-          odkaz: link, tlacidlo: 'Otvoriť plán',
+          odkaz: link, tlacidlo: vyber.length === 1 ? 'Otvoriť post' : vyber.length ? 'Otvoriť posty' : 'Otvoriť plán',
         });
         vysledok.push({ email: o.email, ok: r.ok, chyba: r.chyba || '' });
       }
@@ -592,8 +597,8 @@ export async function handle(req, store) {
     if (cast === 'test-mail' && m === 'POST') {
       const u = await store.get(`pouzivatelia/${ja.login}`, { type: 'json' });
       if (!u || !u.email) return json({ chyba: 'Najprv si v sekcii Tím doplňte e-mail.' }, 400);
-      const r = await posliMail({ komu: u.email, predmet: 'MNK Plán: testovací e-mail', riadky: ['Ahoj ' + u.meno + ', upozornenia z MNK Plánu fungujú.'], odkaz: `${(process.env.URL || 'https://marketingnakluc.sk').replace(/\/+$/, '')}/interne/plan/`, tlacidlo: 'Otvoriť MNK Plán' });
-      return r.ok ? json({ ok: true, komu: u.email, od: process.env.MAIL_OD || 'MNK Plán <plan@marketingnakluc.sk>' }) : json({ chyba: r.chyba, komu: u.email }, 502);
+      const r = await posliMail({ komu: u.email, predmet: 'MNK Plánovač: testovací e-mail', riadky: ['Ahoj ' + u.meno + ', upozornenia z MNK Plánovača fungujú.'], odkaz: `${(process.env.URL || 'https://marketingnakluc.sk').replace(/\/+$/, '')}/interne/plan/`, tlacidlo: 'Otvoriť MNK Plánovač' });
+      return r.ok ? json({ ok: true, komu: u.email, od: process.env.MAIL_OD || 'MNK Plánovač <plan@marketingnakluc.sk>' }) : json({ chyba: r.chyba, komu: u.email }, 502);
     }
 
     if (cast === 'meta' && m === 'GET') {

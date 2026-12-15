@@ -1,4 +1,4 @@
-// MNK Plán, fáza 2: zverejňovanie na Instagram a Facebook cez Meta Graph API.
+// MNK Plánovač, fáza 2: zverejňovanie na Instagram a Facebook cez Meta Graph API.
 // Token systémového používateľa z Business Managera MNK je v Netlify ako META_TOKEN.
 // Zverejnenie beží po krokoch (videá sa na strane Mety spracúvajú), každý krok uloží stav do postu:
 //   post.publikovanie = { cas_utc, siete: { ig: {stav, krok, kontajner, deti[], id, odkaz, chyba}, fb: {...} } }
