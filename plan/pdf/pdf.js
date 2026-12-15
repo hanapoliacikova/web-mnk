@@ -1,9 +1,9 @@
-// MNK Plán: tlačová verzia plánu (Uložiť ako PDF). Tím: ?klient=&m=&kampan=  Klient: ?kod=&m=&kampan=
+// MNK Plánovač: tlačová verzia plánu (Uložiť ako PDF). Tím: ?klient=&m=&kampan=  Klient: ?kod=&m=&kampan=
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var q = new URLSearchParams(location.search);
-  var kod = q.get('kod') || '', klientId = q.get('klient') || '', mesiac = q.get('m') || '', kampan = q.get('kampan') || '';
+  var kod = q.get('kod') || '', klientId = q.get('klient') || '', mesiac = q.get('m') || '', kampan = q.get('kampan') || '', vybrane = (q.get('posty') || '').split(',').filter(Boolean);
   var SIETE = { ig: 'Instagram', fb: 'Facebook', tiktok: 'TikTok', linkedin: 'LinkedIn' };
   var TYPY = { post: 'Post', karusel: 'Karusel', reels: 'Reels', story: 'Story', video: 'Video', text: 'Len text' };
   var STAVY = { koncept: 'Koncept', interna: 'Interná kontrola', klient: 'Na schválenie', uprava: 'Na úpravu', schvalene: 'Schválené', zverejnene: 'Zverejnené' };
@@ -23,14 +23,14 @@
     nacitaj = get('/api/plan/verejne?kod=' + encodeURIComponent(kod) + '&mesiac=' + mesiac).then(function (j) { return { klient: j.klient, posty: j.posty }; });
   } else {
     var token = ''; try { token = localStorage.getItem('mnk-plan-token') || ''; } catch (e) { /* */ }
-    if (!token || !klientId) { chyba('Otvorte export z MNK Plánu po prihlásení a vybraní klienta.'); return; }
+    if (!token || !klientId) { chyba('Otvorte export z MNK Plánovača po prihlásení a vybraní klienta.'); return; }
     var h = { Authorization: 'Bearer ' + token };
     nacitaj = Promise.all([get('/api/plan/klienti', h), get('/api/plan/posty?mesiac=' + mesiac + '&klient=' + encodeURIComponent(klientId), h)])
       .then(function (r) { return { klient: (r[0].klienti || []).filter(function (k) { return k.id === klientId; })[0], posty: r[1].posty }; });
   }
   nacitaj.then(function (d) {
     var k = d.klient || { nazov: '', kampane: [] };
-    var posty = (d.posty || []).filter(function (p) { return !kampan || p.kampan === kampan; });
+    var posty = (d.posty || []).filter(function (p) { return (!kampan || p.kampan === kampan) && (!vybrane.length || vybrane.indexOf(p.id) >= 0); });
     var kamp = (k.kampane || []).filter(function (c) { return c.id === kampan; })[0];
     var mp = mesiac.split('-').map(Number);
     var obdobie = MESIACE[mp[1] - 1] + ' ' + mp[0];

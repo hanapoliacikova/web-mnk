@@ -4,21 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>MNK Plán | Marketing na kľúč</title>
+  <title>MNK Plánovač | Marketing na kľúč</title>
   <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="manifest" href="/interne/plan/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/interne/plan/ikony/ikona-180.png">
+  <meta name="theme-color" content="#226D6E">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Plánovač">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/schvalovanie/app.css?v=2">
   <link rel="stylesheet" href="/interne/kreativy/kreativy.css?v=2">
-  <link rel="stylesheet" href="/interne/plan/plan.css?v=9">
-  <script src="/interne/plan/plan.js?v=11" defer></script>
+  <link rel="stylesheet" href="/interne/plan/plan.css?v=10">
+  <script src="/interne/plan/plan.js?v=13" defer></script>
 </head>
 <body>
 <header class="wrap s-head">
   <div>
     <a class="s-logo" href="/interne/" aria-label="Interné nástroje"><img src="/assets/img/logo.png" alt="Marketing na kľúč" width="100" height="40"></a>
-    <h1 class="bb s-title">MNK Plán</h1>
+    <h1 class="bb s-title">MNK Plánovač</h1>
     <div class="s-meta">Plán postov na sociálne siete pre klientov.</div>
   </div>
   <nav class="p-nav" id="nav" hidden>
@@ -54,10 +61,17 @@
       <div class="p-filtre">
         <label class="e-f"><span class="lbl">Klient</span><select id="f-klient"></select></label>
         <label class="e-f"><span class="lbl">Kampaň</span><select id="f-kampan"></select></label>
+        <button class="btn" type="button" id="vybrat">Vybrať posty</button>
         <button class="btn" type="button" id="poslat">Poslať klientovi</button>
         <button class="btn" type="button" id="export-pdf">Export do PDF</button>
         <button class="btn primary" type="button" id="novy-post">+ Nový post</button>
       </div>
+    </div>
+    <div class="p-vyber-lista" id="vyber-lista" hidden>
+      <span id="vyber-pocet">Kliknite na posty, ktoré chcete vybrať.</span><span class="p-grow"></span>
+      <button class="btn primary" type="button" id="vyber-poslat" disabled>Poslať klientovi</button>
+      <button class="btn" type="button" id="vyber-pdf" disabled>Export do PDF</button>
+      <button class="btn link" type="button" id="vyber-zrusit">Zrušiť výber</button>
     </div>
     <div class="p-kal" id="kal" aria-live="polite"></div>
     <p class="e-hint">Post presuniete na iný deň potiahnutím. Kliknutím na deň pridáte nový post. Poslať klientovi pošle na schválenie všetky koncepty a posty z internej kontroly vybraného klienta v tomto mesiaci.<br>Farba bodky pri poste: <span class="p-leg"><i></i>koncept <i class="interna"></i>interná kontrola <i class="klient"></i>u klienta <i class="uprava"></i>na úpravu <i class="schvalene"></i>schválené</span>. Číslo je počet komentárov, oranžové = posledný napísal klient.</p>
@@ -120,11 +134,11 @@
           <div class="p-media" id="post-media"></div>
           <label class="btn p-nahrat">+ Pridať obrázky alebo video<input type="file" id="post-subory" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm" multiple hidden></label>
         </div>
-        <label class="e-f e-wide"><span class="lbl" id="text-lbl">Text postu</span><textarea name="text" maxlength="5000" rows="7"></textarea><span class="e-hint" id="post-znaky"></span></label>
+        <label class="e-f e-wide"><span class="lbl" id="text-lbl">Text postu</span><textarea name="text" maxlength="5000" rows="7"></textarea><span class="p-text-ft"><span class="e-hint" id="post-znaky"></span><button type="button" class="p-emoji-btn" data-emoji="text" aria-label="Vložiť emoji">😊 Emoji</button></span></label>
         <div class="e-f e-wide p-fbtext" id="fb-blok" hidden>
           <label class="p-fbiny"><input type="checkbox" id="fb-iny"> Iný text pre Facebook (napríklad dlhší, bez hashtagov)</label>
           <div id="fb-text-wrap" hidden>
-            <span class="lbl">Text pre Facebook</span><textarea name="text_fb" maxlength="5000" rows="9"></textarea>
+            <span class="lbl">Text pre Facebook</span><textarea name="text_fb" maxlength="5000" rows="9"></textarea><span class="p-text-ft"><span></span><button type="button" class="p-emoji-btn" data-emoji="text_fb" aria-label="Vložiť emoji do textu pre Facebook">😊 Emoji</button></span>
             <button class="btn link" type="button" id="fb-bez-hash">Skopírovať text z Instagramu bez hashtagov</button>
           </div>
         </div>
@@ -161,6 +175,7 @@
     <p class="e-hint" id="post-info"></p>
     <div class="p-dlg-btns">
       <button class="btn link" type="button" id="post-zmazat">Zmazať post</button>
+      <button class="btn link" type="button" id="post-poslat">Poslať klientovi na pripomienky</button>
       <span class="p-grow"></span>
       <button class="btn" type="button" id="post-zrusit">Zrušiť</button>
       <button class="btn primary" type="submit" id="post-ulozit">Uložiť</button>
@@ -202,6 +217,7 @@
     <div class="p-dlg-btns"><span class="p-grow"></span><button class="btn primary" type="submit">OK</button></div>
   </form>
 </dialog>
+<div class="p-emoji" id="emoji-panel" hidden role="dialog" aria-label="Emoji"><div class="p-emoji-tabs" id="emoji-tabs"></div><div class="p-emoji-grid" id="emoji-grid"></div></div>
 <div class="toast" id="toast" hidden></div>
 </body>
 </html>

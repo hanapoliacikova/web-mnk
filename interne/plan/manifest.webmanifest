@@ -1,0 +1,17 @@
+{
+  "name": "MNK Plánovač",
+  "short_name": "Plánovač",
+  "description": "Plánovanie a schvaľovanie postov MNK",
+  "lang": "sk",
+  "id": "/interne/plan/",
+  "start_url": "/interne/plan/",
+  "scope": "/interne/plan/",
+  "display": "standalone",
+  "background_color": "#226D6E",
+  "theme_color": "#226D6E",
+  "icons": [
+    { "src": "/interne/plan/ikony/ikona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/interne/plan/ikony/ikona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/interne/plan/ikony/ikona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
